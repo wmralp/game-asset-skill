@@ -1,0 +1,15 @@
+newmtl gk_crate_wood
+Kd 0.7255 0.5098 0.2902
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+d 1
+illum 2
+
+newmtl gk_crate_frame
+Kd 0.5412 0.3647 0.1843
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+d 1
+illum 2

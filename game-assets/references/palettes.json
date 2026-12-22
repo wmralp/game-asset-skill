@@ -1,0 +1,33 @@
+{
+  "_doc": "Curated palettes. Each colour has a base hex; shades are derived by gamekit.palette (light/dark/outline). 'bg' is a background pair, 'ui' are interface colours, 'ink' is the outline/text colour.",
+  "candy": {
+    "mood": "bright, friendly, casual puzzle (good default for block/match games)",
+    "colors": {"red": "#FF4D5E", "orange": "#FF9A3C", "yellow": "#FFD23F", "green": "#3DD68C", "teal": "#2EC4D6", "blue": "#3D8BFF", "purple": "#9B5CFF", "pink": "#FF6FB5"},
+    "bg": ["#2B1E5C", "#16113A"], "ui": {"primary": "#3DD68C", "secondary": "#3D8BFF", "danger": "#FF4D5E", "panel": "#FFF4E6"}, "ink": "#1B1236"
+  },
+  "pastel": {
+    "mood": "soft, calm, cozy; kids or relaxing games",
+    "colors": {"red": "#F7A1A8", "orange": "#F9C59A", "yellow": "#F8E3A1", "green": "#A8E0B5", "teal": "#9FDCDC", "blue": "#A6C4F2", "purple": "#C7B2EF", "pink": "#F5B5D6"},
+    "bg": ["#FDF3EA", "#EADCF5"], "ui": {"primary": "#7CCB9A", "secondary": "#8FB1EB", "danger": "#EE8A93", "panel": "#FFFFFF"}, "ink": "#4A3F5C"
+  },
+  "neon": {
+    "mood": "dark, glowing, arcade / synthwave",
+    "colors": {"red": "#FF2E63", "orange": "#FF8A00", "yellow": "#F9F871", "green": "#39FF88", "teal": "#00F0FF", "blue": "#2D7BFF", "purple": "#B026FF", "pink": "#FF3CF2"},
+    "bg": ["#0D0221", "#030010"], "ui": {"primary": "#00F0FF", "secondary": "#B026FF", "danger": "#FF2E63", "panel": "#1A0B3B"}, "ink": "#05010F"
+  },
+  "forest": {
+    "mood": "natural, adventure, RPG / farming",
+    "colors": {"red": "#C8553D", "orange": "#E39B3D", "yellow": "#EBCB6B", "green": "#6BA368", "teal": "#4F9D9A", "blue": "#4D7EA8", "purple": "#7D5BA6", "pink": "#D98BA0"},
+    "bg": ["#2F4A3A", "#18271F"], "ui": {"primary": "#6BA368", "secondary": "#E39B3D", "danger": "#C8553D", "panel": "#F2E8CF"}, "ink": "#1E1A14"
+  },
+  "retro8": {
+    "mood": "limited 8-bit style palette for pixel art",
+    "colors": {"red": "#D82800", "orange": "#FC9838", "yellow": "#F8D878", "green": "#58D854", "teal": "#3CBCFC", "blue": "#0058F8", "purple": "#6844FC", "pink": "#F878F8"},
+    "bg": ["#0C0C24", "#000000"], "ui": {"primary": "#58D854", "secondary": "#3CBCFC", "danger": "#D82800", "panel": "#F8F8F8"}, "ink": "#000000"
+  },
+  "ocean": {
+    "mood": "cool, clean, water / sky themes",
+    "colors": {"red": "#FF6B6B", "orange": "#FFA45B", "yellow": "#FFE66D", "green": "#4ECDC4", "teal": "#1FB5C9", "blue": "#2E86DE", "purple": "#6C5CE7", "pink": "#FD79A8"},
+    "bg": ["#0B3D6B", "#06223D"], "ui": {"primary": "#4ECDC4", "secondary": "#2E86DE", "danger": "#FF6B6B", "panel": "#F1FAFF"}, "ink": "#082036"
+  }
+}

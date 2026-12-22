@@ -1,0 +1,4 @@
+Pillow>=9.2
+numpy>=1.21
+# optional, for scripts/svg_to_png.py
+# cairosvg>=2.5

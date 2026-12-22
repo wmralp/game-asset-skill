@@ -1,0 +1,344 @@
+{
+ "palette": "candy",
+ "pixels_per_unit": 100,
+ "materials": [
+  {
+   "name": "gk_block_red",
+   "color": "#FF4D5E",
+   "metallic": 0.0,
+   "roughness": 0.35,
+   "emissive": ""
+  },
+  {
+   "name": "gk_gem_teal",
+   "color": "#2EC4D6",
+   "metallic": 0.1,
+   "roughness": 0.15,
+   "emissive": ""
+  },
+  {
+   "name": "gk_coin_yellow",
+   "color": "#FFD23F",
+   "metallic": 0.9,
+   "roughness": 0.3,
+   "emissive": ""
+  },
+  {
+   "name": "gk_coin_mark",
+   "color": "#FBDE7F",
+   "metallic": 0.9,
+   "roughness": 0.25,
+   "emissive": ""
+  },
+  {
+   "name": "gk_star_yellow",
+   "color": "#FFD23F",
+   "metallic": 0.0,
+   "roughness": 0.35,
+   "emissive": ""
+  },
+  {
+   "name": "gk_heart_red",
+   "color": "#FF4D5E",
+   "metallic": 0.0,
+   "roughness": 0.35,
+   "emissive": ""
+  },
+  {
+   "name": "gk_crate_wood",
+   "color": "#B9824A",
+   "metallic": 0.0,
+   "roughness": 0.8,
+   "emissive": ""
+  },
+  {
+   "name": "gk_crate_frame",
+   "color": "#8A5D2F",
+   "metallic": 0.0,
+   "roughness": 0.8,
+   "emissive": ""
+  },
+  {
+   "name": "gk_barrel_wood",
+   "color": "#A86F3D",
+   "metallic": 0.0,
+   "roughness": 0.8,
+   "emissive": ""
+  },
+  {
+   "name": "gk_barrel_metal",
+   "color": "#5E6470",
+   "metallic": 0.8,
+   "roughness": 0.4,
+   "emissive": ""
+  },
+  {
+   "name": "gk_chest_wood",
+   "color": "#9C6234",
+   "metallic": 0.0,
+   "roughness": 0.8,
+   "emissive": ""
+  },
+  {
+   "name": "gk_chest_metal",
+   "color": "#FFD23F",
+   "metallic": 0.9,
+   "roughness": 0.3,
+   "emissive": ""
+  },
+  {
+   "name": "gk_rock",
+   "color": "#8A8F99",
+   "metallic": 0.0,
+   "roughness": 0.95,
+   "emissive": ""
+  },
+  {
+   "name": "gk_tree_trunk",
+   "color": "#7A5232",
+   "metallic": 0.0,
+   "roughness": 0.8,
+   "emissive": ""
+  },
+  {
+   "name": "gk_tree_leaves",
+   "color": "#3F8F5A",
+   "metallic": 0.0,
+   "roughness": 0.8,
+   "emissive": ""
+  },
+  {
+   "name": "gk_tree_leaves_2",
+   "color": "#4FA868",
+   "metallic": 0.0,
+   "roughness": 0.8,
+   "emissive": ""
+  },
+  {
+   "name": "gk_mushroom_stem",
+   "color": "#F2E8D5",
+   "metallic": 0.0,
+   "roughness": 0.8,
+   "emissive": ""
+  },
+  {
+   "name": "gk_mushroom_cap",
+   "color": "#FF4D5E",
+   "metallic": 0.0,
+   "roughness": 0.6,
+   "emissive": ""
+  },
+  {
+   "name": "gk_mushroom_dots",
+   "color": "#FFFFFF",
+   "metallic": 0.0,
+   "roughness": 0.8,
+   "emissive": ""
+  },
+  {
+   "name": "gk_fence_post",
+   "color": "#C08A55",
+   "metallic": 0.0,
+   "roughness": 0.8,
+   "emissive": ""
+  },
+  {
+   "name": "gk_fence_rail",
+   "color": "#B4793F",
+   "metallic": 0.0,
+   "roughness": 0.8,
+   "emissive": ""
+  },
+  {
+   "name": "gk_platform_side",
+   "color": "#8C6A4A",
+   "metallic": 0.0,
+   "roughness": 0.8,
+   "emissive": ""
+  },
+  {
+   "name": "gk_platform_top",
+   "color": "#6BBF59",
+   "metallic": 0.0,
+   "roughness": 0.8,
+   "emissive": ""
+  }
+ ],
+ "models": [
+  {
+   "name": "block3d_red",
+   "file": "Models/block3d_red.obj",
+   "collider": "box",
+   "trigger": false,
+   "spin": false,
+   "materials": [
+    "gk_block_red"
+   ]
+  },
+  {
+   "name": "gem_teal",
+   "file": "Models/gem_teal.obj",
+   "collider": "mesh",
+   "trigger": true,
+   "spin": true,
+   "materials": [
+    "gk_gem_teal"
+   ]
+  },
+  {
+   "name": "coin_gold",
+   "file": "Models/coin_gold.obj",
+   "collider": "mesh",
+   "trigger": true,
+   "spin": true,
+   "materials": [
+    "gk_coin_yellow",
+    "gk_coin_mark"
+   ]
+  },
+  {
+   "name": "star_pickup",
+   "file": "Models/star_pickup.obj",
+   "collider": "mesh",
+   "trigger": true,
+   "spin": true,
+   "materials": [
+    "gk_star_yellow"
+   ]
+  },
+  {
+   "name": "heart_pickup",
+   "file": "Models/heart_pickup.obj",
+   "collider": "mesh",
+   "trigger": true,
+   "spin": true,
+   "materials": [
+    "gk_heart_red"
+   ]
+  },
+  {
+   "name": "crate",
+   "file": "Models/crate.obj",
+   "collider": "box",
+   "trigger": false,
+   "spin": false,
+   "materials": [
+    "gk_crate_wood",
+    "gk_crate_frame"
+   ]
+  },
+  {
+   "name": "barrel",
+   "file": "Models/barrel.obj",
+   "collider": "box",
+   "trigger": false,
+   "spin": false,
+   "materials": [
+    "gk_barrel_wood",
+    "gk_barrel_metal"
+   ]
+  },
+  {
+   "name": "chest",
+   "file": "Models/chest.obj",
+   "collider": "box",
+   "trigger": false,
+   "spin": false,
+   "materials": [
+    "gk_chest_wood",
+    "gk_chest_metal"
+   ]
+  },
+  {
+   "name": "rock_a",
+   "file": "Models/rock_a.obj",
+   "collider": "mesh",
+   "trigger": false,
+   "spin": false,
+   "materials": [
+    "gk_rock"
+   ]
+  },
+  {
+   "name": "tree_pine",
+   "file": "Models/tree_pine.obj",
+   "collider": "box",
+   "trigger": false,
+   "spin": false,
+   "materials": [
+    "gk_tree_trunk",
+    "gk_tree_leaves"
+   ]
+  },
+  {
+   "name": "tree_round",
+   "file": "Models/tree_round.obj",
+   "collider": "box",
+   "trigger": false,
+   "spin": false,
+   "materials": [
+    "gk_tree_trunk",
+    "gk_tree_leaves_2"
+   ]
+  },
+  {
+   "name": "mushroom",
+   "file": "Models/mushroom.obj",
+   "collider": "mesh",
+   "trigger": false,
+   "spin": false,
+   "materials": [
+    "gk_mushroom_stem",
+    "gk_mushroom_cap",
+    "gk_mushroom_dots"
+   ]
+  },
+  {
+   "name": "fence",
+   "file": "Models/fence.obj",
+   "collider": "box",
+   "trigger": false,
+   "spin": false,
+   "materials": [
+    "gk_fence_post",
+    "gk_fence_rail"
+   ]
+  },
+  {
+   "name": "tile_hex",
+   "file": "Models/tile_hex.obj",
+   "collider": "box",
+   "trigger": false,
+   "spin": false,
+   "materials": [
+    "gk_platform_side",
+    "gk_platform_top"
+   ]
+  }
+ ],
+ "textures": [
+  {
+   "name": "grass",
+   "folder": "Textures/grass"
+  },
+  {
+   "name": "cobblestone",
+   "folder": "Textures/cobblestone"
+  }
+ ],
+ "sprites": [
+  {
+   "name": "chest_8dir_sheet",
+   "file": "Sprites/chest_8dir_sheet.png",
+   "frame_w": 128,
+   "frame_h": 128,
+   "count": 8
+  }
+ ],
+ "skyboxes": [
+  {
+   "name": "sky_day",
+   "file": "Skybox/sky_day_equirect.png"
+  }
+ ]
+}

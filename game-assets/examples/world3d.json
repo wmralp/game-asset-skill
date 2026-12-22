@@ -1,0 +1,214 @@
+{
+ "palette": "candy",
+ "out": "out/world3d",
+ "format": [
+  "glb",
+  "obj"
+ ],
+ "mode": "materials",
+ "shading": "flat",
+ "unity": {
+  "pixels_per_unit": 100,
+  "glb": false
+ },
+ "models": [
+  {
+   "prop": "block",
+   "name": "block3d_red",
+   "color": "red"
+  },
+  {
+   "prop": "block",
+   "name": "block3d_blue",
+   "color": "blue"
+  },
+  {
+   "prop": "gem",
+   "name": "gem_teal",
+   "color": "teal"
+  },
+  {
+   "prop": "coin",
+   "name": "coin_gold",
+   "color": "yellow"
+  },
+  {
+   "prop": "star",
+   "name": "star_pickup",
+   "color": "yellow"
+  },
+  {
+   "prop": "heart",
+   "name": "heart_pickup",
+   "color": "red"
+  },
+  {
+   "prop": "crate",
+   "name": "crate"
+  },
+  {
+   "prop": "barrel",
+   "name": "barrel"
+  },
+  {
+   "prop": "chest",
+   "name": "chest"
+  },
+  {
+   "prop": "rock",
+   "name": "rock_a",
+   "seed": 3
+  },
+  {
+   "prop": "rock",
+   "name": "rock_b",
+   "seed": 8,
+   "size": 0.7
+  },
+  {
+   "prop": "pine_tree",
+   "name": "tree_pine"
+  },
+  {
+   "prop": "round_tree",
+   "name": "tree_round"
+  },
+  {
+   "prop": "mushroom",
+   "name": "mushroom",
+   "cap": "red"
+  },
+  {
+   "prop": "fence",
+   "name": "fence"
+  },
+  {
+   "prop": "platform",
+   "name": "tile_hex",
+   "shape": "hex"
+  },
+  {
+   "prop": "platform",
+   "name": "tile_square",
+   "shape": "square"
+  },
+  {
+   "prop": "scene",
+   "name": "island_demo",
+   "items": [
+    {
+     "prop": "platform",
+     "shape": "hex",
+     "size": 4,
+     "height": 0.6
+    },
+    {
+     "prop": "pine_tree",
+     "at": [
+      -0.9,
+      0.6,
+      -0.6
+     ]
+    },
+    {
+     "prop": "round_tree",
+     "height": 1.6,
+     "at": [
+      0.8,
+      0.6,
+      -0.7
+     ]
+    },
+    {
+     "prop": "rock",
+     "size": 0.6,
+     "at": [
+      1.1,
+      0.6,
+      0.7
+     ],
+     "seed": 5
+    },
+    {
+     "prop": "chest",
+     "size": 0.6,
+     "at": [
+      -0.2,
+      0.6,
+      0.6
+     ],
+     "rotate": -20
+    },
+    {
+     "prop": "mushroom",
+     "height": 0.4,
+     "at": [
+      -1.2,
+      0.6,
+      0.6
+     ]
+    },
+    {
+     "prop": "coin",
+     "at": [
+      0.3,
+      1.0,
+      0.0
+     ],
+     "rotate": 30
+    }
+   ]
+  }
+ ],
+ "sprites": [
+  {
+   "model": "crate",
+   "iso": true,
+   "size": 256
+  },
+  {
+   "model": "chest",
+   "directions": 8,
+   "size": 128,
+   "name": "chest_8dir"
+  },
+  {
+   "model": "island_demo",
+   "iso": true,
+   "size": 512
+  }
+ ],
+ "textures": [
+  {
+   "type": "grass",
+   "size": 1024
+  },
+  {
+   "type": "cobblestone",
+   "size": 1024
+  },
+  {
+   "type": "planks",
+   "size": 1024
+  },
+  {
+   "type": "bricks",
+   "size": 1024
+  },
+  {
+   "type": "metal_plate",
+   "size": 1024
+  }
+ ],
+ "skybox": [
+  {
+   "preset": "day",
+   "equirect": 2048,
+   "cube": 1024
+  },
+  {
+   "preset": "sunset",
+   "equirect": 2048
+  }
+ ]
+}

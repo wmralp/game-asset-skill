@@ -1,0 +1,172 @@
+{
+ "palette": "neon",
+ "out": "out/neon_arcade",
+ "scales": [
+  1,
+  2
+ ],
+ "atlas": true,
+ "assets": [
+  {
+   "type": "block",
+   "name": "orb_{color}",
+   "colors": [
+    "red",
+    "yellow",
+    "green",
+    "teal",
+    "purple",
+    "pink"
+   ],
+   "shape": "circle",
+   "style": "jelly",
+   "size": 64
+  },
+  {
+   "type": "block",
+   "name": "neon_{color}",
+   "colors": [
+    "teal",
+    "pink"
+   ],
+   "style": "glossy",
+   "glow": true,
+   "size": 64
+  },
+  {
+   "type": "block",
+   "name": "hex_{color}",
+   "colors": [
+    "teal",
+    "pink"
+   ],
+   "shape": "hex",
+   "style": "toon",
+   "size": 64
+  },
+  {
+   "type": "block",
+   "name": "diamond_yellow",
+   "shape": "diamond",
+   "color": "yellow",
+   "style": "soft",
+   "size": 64
+  },
+  {
+   "type": "block",
+   "name": "flat_green",
+   "color": "green",
+   "style": "flat",
+   "size": 64
+  },
+  {
+   "type": "icon",
+   "name": "icon_drop",
+   "shape": "drop",
+   "color": "teal",
+   "size": 64
+  },
+  {
+   "type": "icon",
+   "name": "icon_star_jelly",
+   "shape": "star",
+   "color": "pink",
+   "style": "jelly",
+   "size": 64
+  },
+  {
+   "type": "glyph",
+   "name": "glyph_sound_on",
+   "glyph": "sound",
+   "on": true,
+   "size": 48
+  },
+  {
+   "type": "glyph",
+   "name": "glyph_sound_off",
+   "glyph": "sound",
+   "on": false,
+   "size": 48
+  },
+  {
+   "type": "glyph",
+   "name": "glyph_arrow_left",
+   "glyph": "arrow",
+   "direction": "left",
+   "size": 48
+  },
+  {
+   "type": "glyph",
+   "name": "glyph_plus",
+   "glyph": "plus",
+   "size": 48
+  },
+  {
+   "type": "glyph",
+   "name": "glyph_cross",
+   "glyph": "cross",
+   "size": 48
+  },
+  {
+   "type": "round_button",
+   "name": "btn_close",
+   "glyph": "cross",
+   "color": "danger",
+   "size": 64
+  },
+  {
+   "type": "button",
+   "name": "btn_start",
+   "label": "BA\u015eLA",
+   "color": "secondary",
+   "w": 240,
+   "h": 80
+  },
+  {
+   "type": "ring",
+   "name": "fx_ring",
+   "color": "#00F0FF",
+   "size": 64
+  },
+  {
+   "type": "confetti",
+   "name": "fx_confetti_{color}",
+   "colors": [
+    "pink",
+    "yellow"
+   ],
+   "size": 16
+  },
+  {
+   "type": "background",
+   "name": "bg_grid",
+   "w": 720,
+   "h": 1280,
+   "pattern": "grid"
+  },
+  {
+   "type": "pixel",
+   "name": "slime",
+   "scale": 8,
+   "outline": "#05010F",
+   "grid": [
+    "....gggg....",
+    "..gggggggg..",
+    ".gggwwggwwg.",
+    ".gggwkggwkg.",
+    "gggggggggggg",
+    "gggpggggpggg",
+    "ggggggkkgggg",
+    "gggggggggggg",
+    ".gggggggggg.",
+    "..gg.gg.gg.."
+   ],
+   "map": {
+    "g": "#39FF88",
+    "w": "#FFFFFF",
+    "k": "#05010F",
+    "p": "#FF3CF2"
+   }
+  }
+ ]
+}

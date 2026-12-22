@@ -1,0 +1,15 @@
+newmtl gk_chest_wood
+Kd 0.6118 0.3843 0.2039
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+d 1
+illum 2
+
+newmtl gk_chest_metal
+Kd 1.0000 0.8235 0.2471
+Ka 0 0 0
+Ks 0.350 0.350 0.350
+Ns 144.0
+d 1
+illum 2

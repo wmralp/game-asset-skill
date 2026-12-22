@@ -1,0 +1,158 @@
+"""Tiny numpy software renderer: previews of 3D props and pre-rendered sprites.
+
+Use it to LOOK at every model you make (turntable contact sheet) and to turn
+3D props into 2D sprites for isometric or 2.5D games (ortho=True).
+"""
+import math
+
+import numpy as np
+from PIL import Image, ImageFilter
+
+from gamekit.palette import rgba
+from .export3d import srgb_to_linear
+
+
+def _lin2srgb(c):
+    c = np.clip(c, 0, 1)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
+
+
+def _look(eye, target):
+    f = target - eye
+    f /= np.linalg.norm(f)
+    up = np.array([0.0, 1.0, 0.0])
+    r = np.cross(f, up)
+    r /= np.linalg.norm(r)
+    u = np.cross(r, f)
+    return r, u, f
+
+
+def render(mesh, size=512, yaw=35, pitch=22, fov=28, ortho=False, ss=2, outline="#000000",
+           outline_px=None, shadow=True, light=(-0.5, 0.85, 0.55), bg=None, toon=False, margin=0.12):
+    """Render a Mesh to an RGBA image (transparent background unless bg is given)."""
+    W = H = size * ss
+    lo, hi = mesh.bounds()
+    center = (lo + hi) / 2
+    radius = np.linalg.norm(hi - lo) / 2 or 1
+    yr, pr = math.radians(yaw), math.radians(pitch)
+    dirv = np.array([math.sin(yr) * math.cos(pr), math.sin(pr), math.cos(yr) * math.cos(pr)])
+    half = math.tan(math.radians(fov) / 2)
+    dist = radius / math.sin(math.radians(fov) / 2) * (1 + margin)
+    eye = center + dirv * dist
+    r, u, f = _look(eye, center)
+    scale_o = radius * (1 + margin)
+
+    def project(P):
+        d = P - eye
+        x, y, z = d @ r, d @ u, d @ f
+        if ortho:
+            sx = x / scale_o
+            sy = y / scale_o
+        else:
+            sx = x / (z * half)
+            sy = y / (z * half)
+        return np.stack([(sx * 0.5 + 0.5) * W, (0.5 - sy * 0.5) * H, z], -1)
+
+    img = np.zeros((H, W, 3), np.float32)
+    alpha = np.zeros((H, W), np.float32)
+    zbuf = np.full((H, W), np.inf, np.float32)
+
+    # soft contact shadow on the ground plane
+    if shadow:
+        rr = max(hi[0] - lo[0], hi[2] - lo[2]) * 0.55
+        ang = np.linspace(0, 2 * math.pi, 48)
+        ring = np.stack([center[0] + rr * np.cos(ang), np.full_like(ang, lo[1]), center[2] + rr * np.sin(ang)], 1)
+        pts = project(ring)[:, :2]
+        sh = Image.new("L", (W, H), 0)
+        from PIL import ImageDraw
+        ImageDraw.Draw(sh).polygon([tuple(p) for p in pts], fill=110)
+        sh = np.array(sh.filter(ImageFilter.GaussianBlur(W * 0.02)), np.float32) / 255
+        alpha = sh.copy()
+
+    V = project(mesh.v)
+    tri = mesh.f
+    a, b, c = mesh.v[tri[:, 0]], mesh.v[tri[:, 1]], mesh.v[tri[:, 2]]
+    n = np.cross(b - a, c - a)
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    L = np.array(light, float)
+    L /= np.linalg.norm(L)
+    L2 = np.array([0.6, 0.3, -0.7])
+    L2 /= np.linalg.norm(L2)
+    base = np.array([srgb_to_linear(rgba(mesh.materials[k].color)[:3]) for k in range(len(mesh.materials))])
+    rough = np.array([m.roughness for m in mesh.materials])
+    diff = np.clip(n @ L, 0, 1)
+    if toon:
+        diff = np.where(diff > 0.45, 1.0, 0.45)
+    fill = np.clip(n @ L2, 0, 1) * 0.25
+    hemi = 0.30 + 0.18 * n[:, 1]                       # sky from above, ground bounce below
+    view = -f
+    hvec = (L + view)
+    hvec /= np.linalg.norm(hvec)
+    spec = (np.clip(n @ hvec, 0, 1) ** 40) * (1 - rough[mesh.fm]) * 0.6
+    rim = (1 - np.clip(n @ view, 0, 1)) ** 3 * 0.15
+    col = base[mesh.fm] * (hemi + diff * 0.95 + fill)[:, None] + (spec + rim)[:, None]
+
+    P = V[tri]                                           # (M, 3, 3)
+    facing = ((P[:, 1, 0] - P[:, 0, 0]) * (P[:, 2, 1] - P[:, 0, 1]) -
+              (P[:, 1, 1] - P[:, 0, 1]) * (P[:, 2, 0] - P[:, 0, 0])) < 0   # CCW in world -> CW in screen (y down)
+    for i in np.nonzero(facing)[0]:
+        p = P[i]
+        x0, x1 = int(max(0, math.floor(p[:, 0].min()))), int(min(W - 1, math.ceil(p[:, 0].max())))
+        y0, y1 = int(max(0, math.floor(p[:, 1].min()))), int(min(H - 1, math.ceil(p[:, 1].max())))
+        if x1 < x0 or y1 < y0:
+            continue
+        ys, xs = np.mgrid[y0:y1 + 1, x0:x1 + 1].astype(np.float32) + 0.5
+        (ax, ay, az), (bx, by, bz), (cx, cy, cz) = p
+        den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        if abs(den) < 1e-9:
+            continue
+        w0 = ((by - cy) * (xs - cx) + (cx - bx) * (ys - cy)) / den
+        w1 = ((cy - ay) * (xs - cx) + (ax - cx) * (ys - cy)) / den
+        w2 = 1 - w0 - w1
+        inside = (w0 >= -1e-4) & (w1 >= -1e-4) & (w2 >= -1e-4)
+        if not inside.any():
+            continue
+        z = w0 * az + w1 * bz + w2 * cz
+        zb = zbuf[y0:y1 + 1, x0:x1 + 1]
+        hit = inside & (z < zb)
+        zb[hit] = z[hit]
+        img[y0:y1 + 1, x0:x1 + 1][hit] = col[i]
+        alpha[y0:y1 + 1, x0:x1 + 1][hit] = 1.0
+
+    obj = np.isfinite(zbuf)
+    rgb = _lin2srgb(img)
+    if outline:
+        # silhouette + creases from depth discontinuities, thickness in final px
+        k = outline_px if outline_px is not None else max(1.0, size / 160)
+        zz = np.where(obj, zbuf, zbuf[obj].max() * 1.5 if obj.any() else 1)
+        gx = np.abs(np.diff(zz, axis=1, append=zz[:, -1:]))
+        gy = np.abs(np.diff(zz, axis=0, append=zz[-1:, :]))
+        edge = ((gx + gy) > radius * 0.06).astype(np.uint8) * 255
+        sil = Image.fromarray((obj * 255).astype(np.uint8))
+        grown = sil.filter(ImageFilter.MaxFilter(int(k * ss) * 2 + 1))
+        e = Image.fromarray(edge).filter(ImageFilter.MaxFilter(max(1, int(k * ss * 0.6)) * 2 + 1))
+        ink = np.array(grown, np.float32) / 255
+        crease = (np.array(e, np.float32) / 255) * obj
+        oc = np.array(rgba(outline)[:3], np.float32) / 255
+        ring = ink * (1 - obj)
+        rgb = np.where(ring[..., None] > 0, oc, rgb)
+        rgb = rgb * (1 - crease[..., None] * 0.55) + oc * crease[..., None] * 0.55
+        alpha = np.maximum(alpha, ring)
+    out = np.dstack([rgb * 255, alpha * 255]).clip(0, 255).astype(np.uint8)
+    im = Image.fromarray(out, "RGBA")
+    if bg:
+        b = Image.new("RGBA", im.size, rgba(bg))
+        b.alpha_composite(im)
+        im = b
+    return im.resize((size, size), Image.LANCZOS)
+
+
+def turntable(mesh, frames=8, size=256, **kw):
+    """Frames rotating around the model (sprite sheet for 8-direction games, or a review sheet)."""
+    yaw0 = kw.pop("yaw", 35)
+    return [render(mesh, size, yaw=yaw0 + i * 360 / frames, **kw) for i in range(frames)]
+
+
+def iso_sprite(mesh, size=256, direction=0, **kw):
+    """Orthographic true-isometric view (yaw 45 + 90*direction, pitch 30) for 2.5D / isometric tiles."""
+    return render(mesh, size, yaw=45 + 90 * direction, pitch=30, ortho=True, **kw)
