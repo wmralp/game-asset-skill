@@ -52,7 +52,9 @@ class Mesh:
         self.fm = np.full(len(self.f), mat, np.int64)
         self.materials = materials or []
         self.name = name
-        self.uv = None                # optional per-vertex UVs, shape (len(v), 2)
+        self.uv = None                # optional per-vertex UVs, shape (len(v), 2), glTF origin (top-left)
+        self.texture = None           # optional baked base-colour image (PIL), see painted.bake()
+        self.tex_unlit = False        # True = the texture already holds the lighting (hand-painted)
 
     # ---- transforms (all return self for chaining) -----------------------
     def translate(self, x=0, y=0, z=0):
@@ -84,6 +86,8 @@ class Mesh:
         m = Mesh(self.v.copy(), self.f.copy(), 0, list(self.materials), self.name)
         m.fm = self.fm.copy()
         m.uv = None if self.uv is None else self.uv.copy()
+        m.texture = self.texture
+        m.tex_unlit = self.tex_unlit
         return m
 
     def flip(self):
@@ -121,6 +125,8 @@ class Mesh:
         if not len(self.v):
             return self
         key = np.round(self.v / eps).astype(np.int64)
+        if self.uv is not None:        # keep UV seams: only merge corners that share a UV too
+            key = np.hstack([key, np.round(self.uv / 1e-6).astype(np.int64)])
         _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
         inv = np.asarray(inv).reshape(-1)
         self.v = self.v[first]

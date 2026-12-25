@@ -47,6 +47,18 @@ def _box_blur(img, r):
     return ((cs[:, k:] - cs[:, :-k]) / k).astype(np.float32)
 
 
+def _sample(tex, x, y):
+    """Bilinear texture lookup at pixel coordinates (clamped)."""
+    h, w = tex.shape[:2]
+    x = np.clip(x, 0, w - 1.001)
+    y = np.clip(y, 0, h - 1.001)
+    x0, y0 = np.floor(x).astype(np.int64), np.floor(y).astype(np.int64)
+    fx, fy = (x - x0)[:, None], (y - y0)[:, None]
+    a, b = tex[y0, x0], tex[y0, x0 + 1]
+    c, d = tex[y0 + 1, x0], tex[y0 + 1, x0 + 1]
+    return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+
+
 def render(mesh, size=512, yaw=35, pitch=22, fov=28, ortho=False, ss=2, outline="#000000",
            outline_px=None, shadow=True, light=(-0.5, 0.85, 0.55), bg=None, toon=False, margin=0.12,
            fx=True):
@@ -120,6 +132,17 @@ def render(mesh, size=512, yaw=35, pitch=22, fov=28, ortho=False, ss=2, outline=
     if (mstrength > 0).any():
         col = col + base[mesh.fm] * (mstrength[mesh.fm] * 0.55)[:, None]     # soft self-glow in previews
 
+    textured = getattr(mesh, "texture", None) is not None and getattr(mesh, "uv", None) is not None
+    if textured:
+        tex_lin = srgb_to_linear(np.asarray(mesh.texture.convert("RGB"), np.float32)).astype(np.float32)
+        th, tw = tex_lin.shape[:2]
+        tuv = mesh.uv[tri]                                # (M, 3, 2) 0..1, top-left origin
+        tpaint = np.array([getattr(mesh.materials[k], "texture", None) == "painted" for k in range(nm)], bool)[mesh.fm]
+        if getattr(mesh, "tex_unlit", False):
+            tshade = np.ones(len(tri))                    # the paint already holds the light
+        else:
+            tshade = hemi + diff * 0.95 + fill
+
     P = V[tri]                                           # (M, 3, 3)
     facing = ((P[:, 1, 0] - P[:, 0, 0]) * (P[:, 2, 1] - P[:, 0, 1]) -
               (P[:, 1, 1] - P[:, 0, 1]) * (P[:, 2, 0] - P[:, 0, 0])) < 0   # CCW in world -> CW in screen (y down)
@@ -146,18 +169,25 @@ def render(mesh, size=512, yaw=35, pitch=22, fov=28, ortho=False, ss=2, outline=
         if not inside.any():
             return None
         z = w0 * az + w1 * bz + w2 * cz
-        return x0, x1, y0, y1, inside, z
+        return x0, x1, y0, y1, inside, z, w0, w1, w2
 
     # ---- opaque pass (z-buffered)
     for i in np.nonzero(draw & (kind == 0))[0]:
         bb = bary(i)
         if bb is None:
             continue
-        x0, x1, y0, y1, inside, z = bb
+        x0, x1, y0, y1, inside, z = bb[:6]
         zb = zbuf[y0:y1 + 1, x0:x1 + 1]
         hit = inside & (z < zb)
         zb[hit] = z[hit]
-        img[y0:y1 + 1, x0:x1 + 1][hit] = col[i]
+        if textured and tpaint[i]:
+            w0, w1, w2 = bb[6][hit], bb[7][hit], bb[8][hit]
+            uvc = tuv[i]
+            uu = (w0 * uvc[0, 0] + w1 * uvc[1, 0] + w2 * uvc[2, 0]) * tw - 0.5
+            vv = (w0 * uvc[0, 1] + w1 * uvc[1, 1] + w2 * uvc[2, 1]) * th - 0.5
+            img[y0:y1 + 1, x0:x1 + 1][hit] = _sample(tex_lin, uu, vv) * tshade[i]
+        else:
+            img[y0:y1 + 1, x0:x1 + 1][hit] = col[i]
         alpha[y0:y1 + 1, x0:x1 + 1][hit] = 1.0
 
     # ---- transparent pass (alpha blend, back-to-front, single layer depth)
@@ -169,7 +199,7 @@ def render(mesh, size=512, yaw=35, pitch=22, fov=28, ortho=False, ss=2, outline=
             bb = bary(i)
             if bb is None:
                 continue
-            x0, x1, y0, y1, inside, z = bb
+            x0, x1, y0, y1, inside, z = bb[:6]
             zb = zbuf[y0:y1 + 1, x0:x1 + 1]
             ztb = zt[y0:y1 + 1, x0:x1 + 1]
             hit = inside & (z < zb) & (z < ztb)
@@ -189,7 +219,7 @@ def render(mesh, size=512, yaw=35, pitch=22, fov=28, ortho=False, ss=2, outline=
             bb = bary(i)
             if bb is None:
                 continue
-            x0, x1, y0, y1, inside, z = bb
+            x0, x1, y0, y1, inside, z = bb[:6]
             zb = zbuf[y0:y1 + 1, x0:x1 + 1]
             hit = inside & (z <= zb + radius * 0.03)
             if not hit.any():

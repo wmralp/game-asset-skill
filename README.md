@@ -6,6 +6,16 @@ Claude'a 2D ve 3D oyunlar için **özgün, tutarlı, oyun motoruna hazır** asse
 Tek bir palet, tek bir ışık yönü ve türüne göre ayarlanmış bir görünüm kullandığı için bütün set
 aynı elden çıkmış gibi görünür.
 
+**Sürüm 2.1.0** · [Değişiklikler](CHANGELOG.md)
+
+**2.1 yenilikleri:** **el boyaması (hand-painted) stilize 3D** görünüm. Her model, sıcak ışık / soğuk
+gölge, yumuşak ton bantları, kırık kenar parlamaları ve fırça darbeleriyle boyanmış bir doku atlasına
+"pişirilir"; alevler ve lambalar yine parlar. 160 prop'un hepsiyle ve her türle çalışır:
+`"style": "painted"` ya da `--style painted`. Ayrıca LOD'lar için ayrı atlaslar, Unity'de Unlit
+boyalı malzemeler, boyalı dokular ve tek dakikalık `tests/smoke_test.py`.
+
+![El boyaması set](docs/hand-painted-preview.png)
+
 **2.0 yenilikleri:** 9 oyun türü için **160 hazır low-poly 3D prop**, kendi modellerini kurabileceğin
 `Kit` yapıcısı, emissive/FX modelleri (alev, hale, portal, neon), **14 ışık preset'li sinematik key-art
 renderer'ı**, 16 dikişsiz PBR doku seti, 9 prosedürel skybox, otomatik LOD'lar, sprite render'ları ve
@@ -67,6 +77,20 @@ Blender ve three.js `.glb`'yi doğrudan açar.
 | | |
 |---|---|
 | ![Showcase ocak](docs/showcase-hearth.png) | ![Showcase çiftlik](docs/showcase-farm.png) |
+
+### El boyaması stilize 3D (2.1)
+
+- **Açma:** spec'e `"style": "painted"` ekle, komut satırında `--style painted` kullan ya da tek
+  modelde `{"prop": "crate", "style": "painted"}` yaz. Hazır örnek: `examples/painted_world.json`
+  (16 model, LOD'lar, boyalı dokular, skybox, sprite, 2 key art, Unity klasörü).
+- **Görünüm:** ışık dokunun içinde; sıcak ışık, mor-mavi gölge, 3 yumuşak ton bandı, kenarlarda
+  kırık parlamalar, köşelerde koyu çizgiler, zemine doğru koyulaşma, fırça darbeleri ve hafif
+  yamuk şekiller. Jeton, iksir gibi toplanabilirler düzgün kalır.
+- **Parlayan parçalar korunur:** alev, hale, cam ve emissive parçalar kendi malzemeleriyle kalır,
+  oyunda ve key art'ta parlamaya devam eder.
+- **Dışa aktarma:** GLB'de gömülü atlas + `KHR_materials_unlit`, OBJ'de `<model>_painted.png` +
+  `map_Kd`. Unity'de URP Unlit / HDRP Unlit / `Unlit/Texture` malzemesi kendiliğinden kurulur.
+- Ayarlar ve motor notları: [hand-painted.md](game-assets/references/hand-painted.md).
 
 ### 3D sinematik efektler ve key art
 
@@ -163,6 +187,9 @@ Claude'a normal şekilde iste, skill kendiliğinden devreye girer:
 
 > "Bu sandık modelini izometrik oyunum için 8 yönden sprite'a çevir."
 
+> "RPG oyunum için el boyaması (hand-painted) stilize bir köy kiti yap: ev, kuyu, pazar tezgâhı,
+> görev panosu, sandık, ağaçlar; Unity'de kullanacağım."
+
 Elle çalıştırmak istersen:
 
 ```bash
@@ -176,6 +203,9 @@ python3 scripts/make_3d.py examples/showcase.json                      # 27 mode
 python3 scripts/make_3d.py --list                                      # 160 prop, türe göre
 python3 scripts/make_3d.py --presets                                   # 14 sinematik preset + takma adlar
 python3 scripts/make_3d.py examples/genres/fps.json --only fps_rifle --no-art --no-unity
+python3 scripts/make_3d.py examples/painted_world.json                 # el boyaması stilize set
+python3 scripts/make_3d.py examples/genres/rpg.json --style painted    # herhangi bir spec, boyalı
+python3 tests/smoke_test.py                                            # ~1 dakikalık kendi kendine test
 ```
 
 Spec dosyasının tüm seçenekleri: [spec-format.md](game-assets/references/spec-format.md).
@@ -203,23 +233,28 @@ game-assets/                     ← skill klasörünün kendisi (yüklenecek ol
     render.py                    ←   önizleme / izometrik / turntable sprite renderer
     textures.py                  ←   16 PBR doku seti + 9 skybox preset'i
     cinematic.py                 ←   sinematik key-art renderer'ı (14 preset)
+    painted.py                   ←   el boyaması stilize bake ve boyalı dokular
     unity.py                     ←   Unity "GameKit" klasörü dışa aktarıcı
   assets/unity/                  ← GameKitImporter.cs (editör) + GameKitPickup.cs + GameKitPulse.cs
-  references/                    ← 3d-guide, cinematic, optimization, unity-guide, design-process,
+  tests/smoke_test.py            ← 2D + 3D hızlı kendi kendine test (~1 dakika)
+  references/                    ← 3d-guide, hand-painted, cinematic, optimization, unity-guide, design-process,
                                    art-direction, engine-export, spec-format, prop-catalog, svg-guide,
                                    palettes.json, genres/<tür>.md (9 rehber + README)
   examples/                      ← puzzle_kit.json, neon_arcade.json, demo_scene.py, world3d.json,
-                                   showcase.json, genres/<tür>.json (8 tam kit)
+                                   showcase.json, painted_world.json, genres/<tür>.json (8 tam kit)
 unity-sample/GameKit/            ← Unity'ye doğrudan sürüklenebilir hazır örnek (24 model)
 docs/                            ← README görselleri ve tür galerisi
 ```
 
 ## Doğrulama
 
-- 8 tür başlangıç kiti + showcase + `world3d`: `check_assets.py` → **0 hata, 0 uyarı**.
-- 194 örnek GLB (showcase, 8 tür, `world3d`) Khronos glTF Validator'dan **0 hata / 0 uyarı** ile geçti.
-- Unity C# betikleri (importer + runtime) Unity API stub'larına karşı `dotnet build` ile 0 hata,
-  0 uyarı derlendi. (Bu ortamda Unity editörü çalıştırılmadı; Unity içi davranış
+Her değişiklikten sonra hızlı kontrol: `cd game-assets && python3 tests/smoke_test.py`.
+
+- 8 tür başlangıç kiti + showcase + `world3d` + `painted_world`: `check_assets.py` → **0 hata, 0 uyarı**.
+- 228 örnek GLB (showcase, 8 tür, `world3d`, `painted_world`) Khronos glTF Validator'dan
+  **0 hata / 0 uyarı** ile geçti.
+- Unity C# betikleri (importer + runtime) Unity API stub'larına karşı `UNITY_EDITOR` tanımlı
+  olarak `mcs` ile 0 hata derlendi. (Bu ortamda Unity editörü çalıştırılmadı; Unity içi davranış
   [unity-guide.md](game-assets/references/unity-guide.md) içinde ve `GameKit/README_UNITY.txt`'de
   anlatıldığı gibidir.)
 - 2D örnekleri (`puzzle_kit.json`, `neon_arcade.json`, `demo_scene.py`) ve eski `world3d.json` spec'i
@@ -249,6 +284,12 @@ but Pillow + numpy.
 states, panels, bars, toggles, glyphs), backgrounds, particle/FX sprites and sheets, pixel-art
 sprites and app icons — exported at @1x/@2x/@3x or Android densities with atlases (TexturePacker
 JSON Hash), animation sheets, a manifest and a dark/light preview.
+
+**Version 2.1.0** · [Changelog](CHANGELOG.md). **New in 2.1:** a **hand-painted stylized** 3D look
+(`"style": "painted"` or `--style painted`) that bakes every prop into a painterly colour atlas
+(warm light, cool shadows, soft value bands, broken edge highlights, brush strokes) while flames,
+glass and lamps keep glowing; painted LODs and textures, Unity Unlit painted materials and a
+one-minute `tests/smoke_test.py`. Guide: [hand-painted.md](game-assets/references/hand-painted.md).
 
 **3D (2.0):** 160 original low-poly props across **9 genres** — cozy, FPS, RPG, MOBA / battle
 royale, horror & survival, puzzle, rhythm, party / social deduction and classic — plus custom
@@ -287,6 +328,9 @@ cd game-assets
 python3 scripts/make_assets.py examples/puzzle_kit.json --out out/kit     # 2D set
 python3 scripts/make_3d.py examples/genres/cozy.json                     # full 3D starter kit
 python3 scripts/make_3d.py examples/showcase.json                        # 27-model showcase
+python3 scripts/make_3d.py examples/painted_world.json                   # hand-painted set
+python3 scripts/make_3d.py examples/genres/rpg.json --style painted      # any spec, painted
+python3 tests/smoke_test.py                                              # one-minute self-test
 python3 scripts/make_3d.py --list                                        # all 160 props
 python3 scripts/make_3d.py --presets                                     # 14 cinematic presets
 python3 scripts/check_assets.py out/cozy --quiet                         # quality checks
@@ -309,10 +353,11 @@ sample to try immediately. Guide: [unity-guide.md](game-assets/references/unity-
 [prop-catalog.md](game-assets/references/prop-catalog.md) ·
 [genres/](game-assets/references/genres/README.md).
 
-**Verification:** all 8 genre starter kits, the showcase and the legacy `world3d` spec pass
-`check_assets.py` with 0 errors / 0 warnings; 194 example GLBs pass the Khronos glTF Validator with
-0 issues; the Unity C# scripts compile with 0 errors / 0 warnings against Unity API stubs (Unity
-itself was not run in the build environment).
+**Verification:** all 8 genre starter kits, the showcase, `painted_world` and the legacy `world3d`
+spec pass `check_assets.py` with 0 errors / 0 warnings; 228 example GLBs pass the Khronos glTF
+Validator with 0 issues; the Unity C# scripts compile with 0 errors against Unity API stubs with
+`UNITY_EDITOR` defined (Unity itself was not run in the build environment). Run
+`python3 tests/smoke_test.py` after any change.
 
 The skill only creates original art and will not copy existing games, characters or brands.
 License: placeholder - choose one before publishing.

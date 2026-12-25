@@ -19,10 +19,11 @@ Modules
     render     Software preview renderer (flat/smooth, sprites, turntables)
     textures   16 tileable PBR texture sets + procedural skyboxes
     cinematic  Key-art renderer (shadow map, GGX, fog, additive FX, bloom, DOF, grading)
+    painted    Hand-painted stylized bake (painterly atlas, painted textures)
     unity      Unity "GameKit" folder exporter (materials, prefabs, LODs, demo scene)
 """
-from . import mesh, props, catalog, export3d, render, textures, cinematic, unity
+from . import mesh, props, catalog, export3d, render, textures, cinematic, painted, unity
 
-__version__ = "2.0.0"
-__all__ = ["mesh", "props", "catalog", "export3d", "render", "textures", "cinematic", "unity",
+__version__ = "2.1.0"
+__all__ = ["mesh", "props", "catalog", "export3d", "render", "textures", "cinematic", "painted", "unity",
            "__version__"]

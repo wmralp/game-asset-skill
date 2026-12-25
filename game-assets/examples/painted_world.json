@@ -1,0 +1,59 @@
+{
+ "title": "Hand-painted Fantasy Village",
+ "genre": "cozy",
+ "style": "painted",
+ "painted": {"bands": 3, "wonky": 0.012, "unlit": true},
+ "out": "out/painted_world",
+ "format": ["glb", "obj"],
+ "lod": true,
+ "unity": {"pixels_per_unit": 100, "glb": false, "ground_texture": "grass", "sky": "sky_cozy"},
+ "models": [
+  {"prop": "cottage"},
+  {"prop": "well"},
+  {"prop": "campfire"},
+  {"prop": "lantern_post"},
+  {"prop": "market_stall"},
+  {"prop": "quest_board"},
+  {"prop": "rpg_chest"},
+  {"prop": "anvil"},
+  {"prop": "barrel"},
+  {"prop": "crate"},
+  {"prop": "round_tree"},
+  {"prop": "pine_tree"},
+  {"prop": "mushroom"},
+  {"prop": "rock"},
+  {"prop": "coin"},
+  {"prop": "potion"}
+ ],
+ "sprites": [
+  {"model": "cottage", "iso": true, "size": 192},
+  {"model": "rpg_chest", "directions": 8, "size": 128, "name": "chest_8dir"}
+ ],
+ "textures": [
+  {"type": "grass", "size": 512},
+  {"type": "cobblestone", "size": 512},
+  {"type": "planks", "size": 512},
+  {"type": "roof_tiles", "size": 512}
+ ],
+ "skybox": [
+  {"preset": "cozy", "name": "sky_cozy", "equirect": 1024}
+ ],
+ "art": [
+  {
+   "name": "painted_village",
+   "preset": "golden_hour",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {"prop": "cottage", "at": [0, 0, 0]},
+    {"prop": "well", "at": [4.4, 0, 2.6], "rotate": 22},
+    {"prop": "round_tree", "at": [-3.2, 0, -1.4]},
+    {"prop": "pine_tree", "at": [-2.6, 0, 2.0], "scale": 0.8},
+    {"prop": "barrel", "at": [2.2, 0, -1.9]},
+    {"prop": "crate", "at": [2.9, 0, -1.2], "rotate": 30},
+    {"prop": "mushroom", "at": [-1.4, 0, 2.6], "scale": 0.6}
+   ]
+  },
+  {"model": "market_stall", "preset": "cozy", "width": 800, "height": 800}
+ ]
+}

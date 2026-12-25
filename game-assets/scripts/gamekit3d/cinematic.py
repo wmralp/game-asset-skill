@@ -375,6 +375,16 @@ def _bilinear(a, x, y):
     return (a[y0, x0] * (1 - wx) + a[y0, x0 + 1] * wx) * (1 - wy) + (a[y0 + 1, x0] * (1 - wx) + a[y0 + 1, x0 + 1] * wx) * wy
 
 
+def _bilinear3(a, x, y):
+    """Bilinear lookup in an (H, W, C) image for many points -> (N, C)."""
+    H, W = a.shape[:2]
+    x = np.clip(x, 0, W - 1.001)
+    y = np.clip(y, 0, H - 1.001)
+    x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int)
+    wx, wy = (x - x0)[:, None], (y - y0)[:, None]
+    return (a[y0, x0] * (1 - wx) + a[y0, x0 + 1] * wx) * (1 - wy) + (a[y0 + 1, x0] * (1 - wx) + a[y0 + 1, x0 + 1] * wx) * wy
+
+
 def _splat(buf, px, py, radius, color, strength, hard=False):
     """Additively splat one soft gaussian dot into an HDR buffer (H, W, 3)."""
     H, W = buf.shape[:2]
@@ -776,6 +786,38 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
         col = col * (1 - fg) + fog_col[None, :] * fg
         return np.maximum(col, 0.0)
 
+    # hand-painted meshes (painted.bake): the colour comes from the baked atlas
+    painted = getattr(mesh, "texture", None) is not None and getattr(mesh, "uv", None) is not None
+    if painted:
+        ptex = srgb_to_linear(np.asarray(mesh.texture.convert("RGB"), np.float64))
+        pth, ptw = ptex.shape[:2]
+        puv = np.asarray(mesh.uv, np.float64)[faces]              # (Mf, 3, 2)
+        p_unlit = bool(getattr(mesh, "tex_unlit", False))
+        n_mesh_f = len(faces)
+        p_face = np.array([getattr(mm, "texture", None) == "painted" for mm in mats], bool)[fm]
+        # light level the painting was made for: warm key in front, sky fill behind
+        p_gain = float(P.get("paint_gain", 1.0)) * (0.45 + 0.35 * float(np.clip(np.max(key_col) / 3.0, 0.3, 1.2)))
+
+    def painted_color(world, f, shadow):
+        Af, Bf, Cf = A[f], B[f], C[f]
+        e0, e1, e2 = Bf - Af, Cf - Af, world - Af
+        d00, d01, d11 = (e0 * e0).sum(1), (e0 * e1).sum(1), (e1 * e1).sum(1)
+        d20, d21 = (e2 * e0).sum(1), (e2 * e1).sum(1)
+        den = d00 * d11 - d01 * d01
+        den = np.where(np.abs(den) < 1e-18, 1e-18, den)
+        bv = (d11 * d20 - d01 * d21) / den
+        bw = (d00 * d21 - d01 * d20) / den
+        bu = 1 - bv - bw
+        t = puv[f]
+        u = (bu * t[:, 0, 0] + bv * t[:, 1, 0] + bw * t[:, 2, 0]) * ptw - 0.5
+        v = (bu * t[:, 0, 1] + bv * t[:, 1, 1] + bw * t[:, 2, 1]) * pth - 0.5
+        alb = _bilinear3(ptex, u, v)
+        if not p_unlit:
+            return None, alb
+        tint = key_col / max(float(np.max(key_col)), 1e-6)
+        light = (0.60 + 0.40 * shadow)[:, None] * (0.80 + 0.20 * tint[None, :]) + amb_sky[None, :] * 0.10
+        return alb * light * p_gain, alb
+
     # ---- opaque pass (chunked to bound peak memory)
     opaque_mask = gb.fid >= 0
     idx = np.nonzero(opaque_mask.ravel())[0]
@@ -796,6 +838,14 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
         depth = (world - eye) @ cf
         matid = FM[f]
         shadow = shadow_factor(world, N, Ldir) if shadows_on else np.ones(len(ii))
+        pm = pc = alb = None
+        if painted:
+            pm = f < n_mesh_f
+            pm[pm] = p_face[f[pm]]
+            if pm.any():
+                pc, alb = painted_color(world[pm], f[pm], shadow[pm])
+            else:
+                pm = None
         if use_floor and fl.any():
             # procedural checker on floor pixels
             bx = np.floor((world[:, 0] - cx) / floor_chk).astype(np.int64)
@@ -809,11 +859,20 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
             fb = (floor_mid[None, :] + (fb_mix - floor_mid[None, :]) * floor_ctr) * floor_gain * (0.97 + 0.03 * diag[:, None])
             base_c = base[matid].copy()
             base_c[fl] = fb[fl]
+            if pm is not None:
+                base_c[pm] = alb
             rgh_o = np.where(fl, rough[matid], rough[matid])
             rim_m = np.where(fl, 0.10, 1.0)
             col = shade_block(world, N, matid, shadow, depth, base_override=base_c, rough_override=rgh_o, rim_mul=rim_m)
         else:
-            col = shade_block(world, N, matid, shadow, depth)
+            bo = None
+            if pm is not None:
+                bo = base[matid].copy()
+                bo[pm] = alb
+            col = shade_block(world, N, matid, shadow, depth, base_override=bo)
+        if pm is not None and pc is not None:     # unlit paint: keep the painted light, add only fog
+            fg = (1 - np.exp(-fog_den * depth[pm]))[:, None]
+            col[pm] = pc * (1 - fg) + fog_col[None, :] * fg
         hdr.reshape(-1, 3)[ii] = col.astype(np.float32)
 
     # ---- transparent pass (alpha blend, single nearest layer)

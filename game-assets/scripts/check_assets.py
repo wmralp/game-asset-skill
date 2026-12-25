@@ -24,7 +24,7 @@ import sys
 import numpy as np
 from PIL import Image
 
-FULLBLEED = re.compile(r"(^bg_|background|master|playstore|app_icon|ios|icon-\d+|atlas|_preview|board|textures|skybox|art)", re.I)
+FULLBLEED = re.compile(r"(^bg_|background|master|playstore|app_icon|ios|icon-\d+|atlas|_preview|board|textures|skybox|art|_painted)", re.I)
 
 
 def check(path, root):
@@ -112,12 +112,19 @@ def check_glb(path, root):
 
 
 def check_seam(path, root):
+    """Wrap-around edge vs. the inside of the texture. A seam only counts when it is
+    rougher than the average step AND than the biggest steps between neighbouring
+    rows/columns (bricks and planks have strong but legitimate inner edges)."""
     a = np.array(Image.open(path).convert("RGB")).astype(np.float32)
-    inner = (np.abs(np.diff(a, axis=1)).mean() + np.abs(np.diff(a, axis=0)).mean()) / 2
-    seam = (np.abs(a[:, 0] - a[:, -1]).mean() + np.abs(a[0] - a[-1]).mean()) / 2
-    if seam > inner * 2.5 + 2:
-        return [("WARN", "texture edges do not match (seam %.1f vs %.1f inside): not tileable" % (seam, inner))]
-    return []
+    msgs = []
+    for axis, label in ((0, "top/bottom"), (1, "left/right")):
+        steps = np.abs(np.diff(a, axis=axis)).mean(axis=(1, 2) if axis == 0 else (0, 2))
+        seam = np.abs(np.take(a, 0, axis=axis) - np.take(a, -1, axis=axis)).mean()
+        limit = max(steps.mean() * 2.5 + 2, np.percentile(steps, 99) * 1.3 + 2)
+        if seam > limit:
+            msgs.append(("WARN", "texture %s edges do not match (seam %.1f, inside up to %.1f): not tileable" % (
+                label, seam, limit)))
+    return msgs
 
 
 def _exists(root, rel):
@@ -202,7 +209,9 @@ def check_unity_manifest(root, path):
     if not mats and man.get("models"):
         msgs.append(("ERROR", "unity manifest: no materials listed"))
     for mat in man.get("materials", []):
-        if mat.get("kind") not in ("lit", "emissive", "glass", "fx"):
+        if mat.get("kind") == "painted" and not _exists(os.path.dirname(path), mat.get("texture") or "?"):
+            msgs.append(("ERROR", "unity manifest: painted material %r misses its texture %s" % (mat.get("name"), mat.get("texture"))))
+        if mat.get("kind") not in ("lit", "emissive", "glass", "fx", "painted"):
             msgs.append(("ERROR", "unity manifest: material %r has unknown kind %r" % (mat.get("name"), mat.get("kind"))))
         if mat.get("kind") == "fx" and not mat.get("unlit"):
             msgs.append(("ERROR", "unity manifest: fx material %r is not unlit" % mat.get("name")))

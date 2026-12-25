@@ -1,6 +1,6 @@
 ---
 name: game-assets
-description: Creates polished, original game assets for 2D and 3D games. 2D - puzzle blocks and tiles, icons (coins, gems, stars, hearts), UI kits (buttons, panels, bars, toggles, glyphs), backgrounds, particle/FX sheets, pixel art, app icons as PNG/SVG at @1x/@2x/@3x or Android densities. 3D - 160 low-poly props in 9 genres (cozy, FPS, RPG, MOBA/battle royale, horror & survival, puzzle, rhythm, party/social deduction, classic) plus 15 primitives and a Kit builder, emissive FX (flames, halos, portals, neon), GLB/OBJ with LODs, 16 PBR textures, 9 skyboxes, sprites, cinematic key art with 14 presets, and a drop-in Unity GameKit folder. Use for game art, sprites, tiles, icons, UI, 3D models, props, textures, skyboxes, key art, "oyun asseti", "sprite", "oyun görseli", "3D model", "doku", or art for a mobile, web or 3D game, even if they don't say "asset".
+description: Creates polished, original game assets for 2D and 3D games. 2D - puzzle blocks and tiles, icons (coins, gems, stars, hearts), UI kits (buttons, panels, bars, toggles, glyphs), backgrounds, particle/FX sheets, pixel art, app icons as PNG/SVG at @1x/@2x/@3x or Android densities. 3D - 160 low-poly props in 9 genres (cozy, FPS, RPG, MOBA/battle royale, horror & survival, puzzle, rhythm, party/social deduction, classic) plus 15 primitives and a Kit builder, two looks (flat low-poly or hand-painted stylized with baked painterly textures), emissive FX (flames, halos, portals, neon), GLB/OBJ with LODs, 16 PBR textures, 9 skyboxes, sprites, cinematic key art with 14 presets, and a drop-in Unity GameKit folder. Use for game art, sprites, tiles, icons, UI, 3D models, props, textures, skyboxes, key art, "oyun asseti", "sprite", "oyun görseli", "3D model", "doku", "hand-painted", "stylized", "el boyaması", or art for a mobile, web or 3D game, even if they don't say "asset".
 ---
 
 # Game Assets
@@ -11,7 +11,8 @@ glance. Two bundled libraries, Pillow + numpy only:
 
 - `gamekit` (2D) draws everything supersampled and anti-aliased.
 - `gamekit3d` (3D) builds low-poly meshes, writes optimized `.glb` / `.obj` with LODs,
-  generates seamless PBR textures and skyboxes, renders previews/sprites, renders
+  generates seamless PBR textures and skyboxes, bakes a **hand-painted stylized** look
+  into texture atlases (`painted`), renders previews/sprites, renders
   **cinematic key art**, and writes a self-configuring **Unity `GameKit`** folder.
 
 **Read before working:**
@@ -20,6 +21,7 @@ glance. Two bundled libraries, Pillow + numpy only:
 |---|---|
 | Any 3D work | `references/3d-guide.md` + the genre playbook `references/genres/<genre>.md` |
 | 3D project from brief to delivery | `references/design-process.md` |
+| Hand-painted / stylized / painterly 3D | `references/hand-painted.md` |
 | Lighting, key art, FX/emissive models | `references/cinematic.md` |
 | LODs, budgets, draw calls, textures | `references/optimization.md` |
 | Unity output and the importer | `references/unity-guide.md` |
@@ -43,6 +45,9 @@ glance. Two bundled libraries, Pillow + numpy only:
 6. **Genre first (3D).** Start every 3D spec from a genre (`"genre": "cozy"`): it sets the
    palette and lighting defaults, and the genre playbook tells you which props, camera,
    effects and budgets fit.
+7. **Pick the look (3D).** Flat low-poly is the default. For "hand-painted", "stylized",
+   "painterly" or a cosy RPG / mobile adventure / MOBA feel, add `"style": "painted"`
+   (or `--style painted`) and follow `references/hand-painted.md`.
 
 ## Workflow
 
@@ -140,6 +145,8 @@ python3 scripts/make_3d.py examples/genres/cozy.json            # complete cozy 
 python3 scripts/make_3d.py my_world.json --out out/my_world      # your spec
 python3 scripts/make_3d.py --list fps                            # props of one genre (no arg = all 160)
 python3 scripts/make_3d.py --presets                             # 14 cinematic presets + aliases
+python3 scripts/make_3d.py examples/painted_world.json           # hand-painted stylized set
+python3 scripts/make_3d.py examples/genres/rpg.json --style painted   # any spec, painted
 ```
 
 Outputs: `models/*.glb`, `models/obj/*.obj/.mtl`, `models/lod/*_LOD1/2.obj` (with
@@ -229,14 +236,16 @@ import steps for their engine, and anything you approximated. Mention assumption
 - `scripts/gamekit3d/` - 3D library: `mesh` (primitives, materials, outlines), `props` +
   `props_<genre>` (160 props, `Kit`, FX helpers), `catalog` (genres, budgets, colliders),
   `export3d` (GLB/OBJ, LODs, palette mode), `render` (previews, sprites), `textures`
-  (16 PBR sets, 9 skybox presets), `cinematic` (key-art renderer, 14 presets), `unity`
-  (`GameKit` exporter)
+  (16 PBR sets, 9 skybox presets), `cinematic` (key-art renderer, 14 presets), `painted`
+  (hand-painted bake, painted textures), `unity` (`GameKit` exporter)
 - `scripts/make_3d.py` - build 3D models, sprites, textures, skyboxes, key art and Unity
   folder from a JSON spec (`--list`, `--presets`, `--only`, `--no-art`, `--no-preview`,
-  `--no-unity`)
+  `--no-unity`, `--style flat|painted`)
+- `tests/smoke_test.py` - quick self-test of the 2D and 3D pipelines (run after edits)
 - `assets/unity/*.cs` - Unity importer (`GameKitImporter`), runtime helpers
   (`GameKitPickup`, `GameKitPulse`); copied into every `GameKit/Editor` + `Runtime`
 - `references/3d-guide.md` - 3D conventions, primitives, `Kit`, API, textures, skyboxes
+- `references/hand-painted.md` - hand-painted stylized look: rules, options, engines
 - `references/cinematic.md` - key-art renderer, presets, overrides, FX/emissive recipes
 - `references/optimization.md` - budgets, LODs, palette mode, textures, Unity import
   settings, `check_assets.py` rules
@@ -251,4 +260,4 @@ import steps for their engine, and anything you approximated. Mention assumption
 - `references/svg-guide.md` - how to hand-write good SVG game assets
 - `references/palettes.json` - 16 curated palettes (add your own here)
 - `examples/` - `puzzle_kit.json`, `neon_arcade.json`, `demo_scene.py`, `world3d.json`,
-  `showcase.json`, `genres/{cozy,fps,rpg,moba,horror,puzzle,rhythm,party}.json`
+  `showcase.json`, `painted_world.json`, `genres/{cozy,fps,rpg,moba,horror,puzzle,rhythm,party}.json`

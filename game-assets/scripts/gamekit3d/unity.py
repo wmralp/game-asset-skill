@@ -81,6 +81,9 @@ def _unique_materials(models):
     out = []
     for _name, mesh in models.items():
         for m in mesh.materials:
+            if getattr(m, "texture", None) == "painted":
+                out.append(_painted_record(m, mesh, _name, "Models/%s_painted.png" % _name))
+                continue
             alpha = float(getattr(m, "alpha", 1.0))
             unlit = bool(getattr(m, "unlit", False))
             dbl = bool(getattr(m, "double_sided", False))
@@ -102,6 +105,14 @@ def _unique_materials(models):
                             "unlit": unlit, "double_sided": dbl, "kind": kind})
             m.name = nm
     return out
+
+
+def _painted_record(m, mesh, model_name, texture):
+    """Hand-painted atlas material: one per model (and per LOD), texture beside the OBJ."""
+    m.name = _clean_name(model_name + "_painted")
+    return {"name": m.name, "color": "#ffffff", "metallic": 0.0, "roughness": 0.9, "emissive": "",
+            "emissive_strength": 0.0, "alpha": 1.0, "unlit": False, "double_sided": bool(getattr(m, "double_sided", False)),
+            "kind": "painted", "texture": texture, "paint_unlit": bool(getattr(mesh, "tex_unlit", False))}
 
 
 def _light_for(name, mesh, meta):
@@ -176,6 +187,10 @@ def export_unity(out_dir, models=None, textures=None, sprites=None, skyboxes=Non
         for li, item in enumerate(lods.get(name) or []):
             ratio, lm = item
             lf = "Models/LODs/%s_LOD%d.obj" % (name, li + 1)
+            for lmat in lm.materials:
+                if getattr(lmat, "texture", None) == "painted":       # LOD has its own smaller atlas
+                    mats.append(_painted_record(lmat, lm, "%s_LOD%d" % (name, li + 1),
+                                                "Models/LODs/%s_LOD%d_painted.png" % (name, li + 1)))
             write_obj(lm, os.path.join(root, lf), shading)
             ent["lods"].append({"file": lf, "ratio": ratio, "triangles": int(lm.triangle_count())})
             used_lods_dir = True

@@ -29,7 +29,8 @@ namespace GameKit.Editor
     {
         public string name; public string color; public float metallic; public float roughness = 0.8f;
         public string emissive; public float emissive_strength = 1f; public float alpha = 1f;
-        public bool unlit; public bool double_sided; public string kind;   // lit | emissive | glass | fx
+        public bool unlit; public bool double_sided; public string kind;   // lit | emissive | glass | fx | painted
+        public string texture; public bool paint_unlit;                    // painted: baked atlas next to the model
     }
     [Serializable] public class GKLod { public string file; public float ratio; public int triangles; }
     [Serializable] public class GKLight { public string color; public float intensity = 1.2f; public float range = 5f; public bool flicker; }
@@ -81,7 +82,19 @@ namespace GameKit.Editor
             string file = Path.GetFileNameWithoutExtension(assetPath).ToLowerInvariant();
             string rel = assetPath.Substring(root.Length).Replace('\\', '/');
 
-            if (rel.StartsWith("/Textures/"))
+            if (rel.StartsWith("/Models/") && file.EndsWith("_painted"))
+            {
+                // baked hand-painted atlas: colour, clamped (every triangle owns its patch), mipmapped
+                ti.textureType = TextureImporterType.Default;
+                ti.sRGBTexture = true;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.filterMode = FilterMode.Bilinear;
+                ti.mipmapEnabled = true;
+                ti.anisoLevel = 2;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                if (ti.maxTextureSize < 2048) ti.maxTextureSize = 2048;
+            }
+            else if (rel.StartsWith("/Textures/"))
             {
                 ti.textureType = file.EndsWith("_normal") ? TextureImporterType.NormalMap : TextureImporterType.Default;
                 bool linear = file.EndsWith("_roughness") || file.EndsWith("_ao") || file.EndsWith("_height") || file.EndsWith("_metallic")
@@ -212,6 +225,16 @@ namespace GameKit.Editor
             if (p == Pipeline.URP) s = Shader.Find("Universal Render Pipeline/Lit");
             if (p == Pipeline.HDRP) s = Shader.Find("HDRP/Lit");
             return s != null ? s : Shader.Find("Standard");
+        }
+
+        // Hand-painted models carry their light in the texture: unlit keeps the paint as painted.
+        static Shader PaintShader(Pipeline p)
+        {
+            Shader s = null;
+            if (p == Pipeline.URP) s = Shader.Find("Universal Render Pipeline/Unlit");
+            if (p == Pipeline.HDRP) s = Shader.Find("HDRP/Unlit");
+            if (s == null) s = Shader.Find("Unlit/Texture");
+            return s;
         }
 
         static Shader FxShader(Pipeline p)
@@ -403,6 +426,17 @@ namespace GameKit.Editor
             else ClearEmission(mat);
         }
 
+        static void ConfigurePainted(Material mat, Pipeline pipe, GKMaterial gm, string root)
+        {
+            var tex = string.IsNullOrEmpty(gm.texture) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(root + "/" + gm.texture);
+            if (tex == null) Debug.LogWarning("GameKit: painted texture not found: " + gm.texture);
+            SetTex(mat, tex, "_BaseMap", "_BaseColorMap", "_UnlitColorMap", "_MainTex");
+            SetColor(mat, Color.white);
+            SetSurface(mat, 0f, 0.9f);
+            SetOpaque(mat, pipe, gm.double_sided);
+            ClearEmission(mat);
+        }
+
         static Material GetOrCreate(string path, Shader shader)
         {
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -466,8 +500,14 @@ namespace GameKit.Editor
                         var fx = FxShader(pipe);
                         if (fx != null) sh = fx;
                     }
+                    if (kind == "painted" && gm.paint_unlit)
+                    {
+                        var ps = PaintShader(pipe);
+                        if (ps != null) sh = ps;
+                    }
                     var mat = GetOrCreate(root + "/Materials/" + gm.name + ".mat", sh);
-                    ConfigureMaterial(mat, pipe, gm, kind, alpha, estr);
+                    if (kind == "painted") ConfigurePainted(mat, pipe, gm, root);
+                    else ConfigureMaterial(mat, pipe, gm, kind, alpha, estr);
                     EditorUtility.SetDirty(mat);
                     mats[gm.name] = mat;
                 }

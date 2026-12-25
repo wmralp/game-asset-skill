@@ -61,6 +61,8 @@ world3d.json` is the minimal legacy-compatible classic kit.
   "format": ["glb", "obj"],               // any of "glb", "obj"
   "mode": "materials",                    // "materials" | "palette" (GLB only)
   "shading": "flat",                      // "flat" | "smooth"
+  "style": "flat",                        // "flat" low-poly | "painted" hand-painted (also --style)
+  "painted": { "bands": 3, "wonky": 0.012, "unlit": true },  // painted options, see hand-painted.md
   "optimize": true,                       // clean_mesh (drop degenerate, weld, drop unused materials)
   "lod": true,                            // build LOD1/LOD2 OBJs for every model (per-model override below)
   "preview": true,                        // write _preview.png contact sheet
@@ -74,6 +76,10 @@ world3d.json` is the minimal legacy-compatible classic kit.
   "unity": { "pixels_per_unit": 100, "glb": false, "ground_texture": "grass", "sky": "sky_sunset" }
 }
 ```
+
+Per model you can also set `"style"` (`"flat"` / `"painted"`), `"atlas"` (painted atlas
+size), `"wonky"` and `"seed_paint"`; per texture `"style": "pbr"` keeps a texture unpainted
+in a painted spec. See `references/hand-painted.md`.
 
 Only one spec file per run. Unknown prop names, texture types, skybox presets or genres
 stop the build with the list of valid names (prop errors also suggest close matches).

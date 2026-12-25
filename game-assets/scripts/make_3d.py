@@ -10,6 +10,7 @@ sprites, seamless PBR texture sets, procedural skyboxes, cinematic key art
     python3 scripts/make_3d.py --list cozy       # props of one genre
     python3 scripts/make_3d.py --presets         # cinematic light presets
     python3 scripts/make_3d.py spec.json --only cottage,well --no-art
+    python3 scripts/make_3d.py spec.json --style painted   # hand-painted stylized look
 
 See references/spec-format.md, references/cinematic.md and references/unity-guide.md.
 """
@@ -25,10 +26,12 @@ from PIL import Image  # noqa: E402
 from gamekit import Palette, export as E2  # noqa: E402
 from gamekit3d import catalog as CAT, export3d as X, render as R, textures as T, cinematic as C  # noqa: E402
 from gamekit3d import unity as U  # noqa: E402
+from gamekit3d import painted as PT  # noqa: E402
 from gamekit3d.mesh import merge  # noqa: E402
 
-GENERATOR = "gamekit3d 2.0"
-RESERVED = {"prop", "name", "at", "rotate", "scale", "items", "lod", "preview"}
+GENERATOR = "gamekit3d 2.1"
+RESERVED = {"prop", "name", "at", "rotate", "scale", "items", "lod", "preview", "style", "atlas", "wonky", "seed_paint"}
+PAINT_KEYS = {"atlas", "bands", "edge_scale", "unlit", "wonky", "saturation", "ground_dark"}
 ART_KEYS = {"name", "model", "prop", "items", "preset", "width", "height"}
 
 
@@ -73,6 +76,36 @@ def build_model(spec, pal, where=""):
     return m
 
 
+PICKUP_CATEGORIES = {"pickup", "collectible", "powerup", "power-up"}
+
+
+def _atlas_for(m, ms, opt):
+    """Painted atlas size: explicit, or from the triangle count (texel density stays even)."""
+    if ms.get("atlas") or opt.get("atlas"):
+        return int(ms.get("atlas") or opt.get("atlas"))
+    n = int(m.triangle_count())
+    return 512 if n <= 900 else 1024 if n <= 4000 else 2048
+
+
+def _wonk(m, ms, meta, opt, index):
+    """Hand-made irregularity before painting; pickups stay crisp and symmetric."""
+    pickup = bool(meta.get("spin")) or meta.get("category", "") in PICKUP_CATEGORIES
+    wk = ms.get("wonky", 0 if pickup else opt.get("wonky", 0.012))
+    if not wk:
+        return m
+    m = m.copy()
+    PT.wonky(m, float(wk), seed=index + 3)
+    return m
+
+
+def _paint(m, ms, meta, opt, index, name):
+    """Hand-painted bake of one model (see gamekit3d/painted.py and references/hand-painted.md)."""
+    return PT.bake(m, atlas=_atlas_for(m, ms, opt), unlit=bool(opt.get("unlit", True)), bands=int(opt.get("bands", 3)),
+                   edge_scale=float(opt.get("edge_scale", 1.0)), saturation=float(opt.get("saturation", 1.0)),
+                   ground_dark=float(opt.get("ground_dark", 0.35)), seed=int(ms.get("seed_paint", 7)),
+                   name=name + "_painted")
+
+
 def _print_list(genre=None, pal_name=None):
     genres = [genre] if genre else list(CAT.GENRES)
     for g in genres:
@@ -106,6 +139,7 @@ def main():
     ap.add_argument("--no-art", action="store_true", help="skip cinematic key art")
     ap.add_argument("--no-preview", action="store_true", help="skip contact sheet previews (faster)")
     ap.add_argument("--no-unity", action="store_true", help="skip the Unity GameKit folder even if the spec asks for it")
+    ap.add_argument("--style", choices=["flat", "painted"], help="override the spec style: flat low-poly or hand-painted")
     a = ap.parse_args()
     if a.presets:
         _print_presets()
@@ -132,7 +166,13 @@ def main():
     want_art = (not a.no_art) and bool(spec.get("art"))
     want_lods = bool(spec.get("lod", False))
     only = set(x.strip() for x in a.only.split(",") if x.strip()) if a.only else None
+    gstyle = a.style or spec.get("style") or gdef.get("style") or "flat"
+    paint_opt = spec.get("painted", {})
+    bad = set(paint_opt) - PAINT_KEYS
+    if bad:
+        raise SystemExit("unknown \"painted\" option(s) %s - choose from %s" % (", ".join(sorted(bad)), ", ".join(sorted(PAINT_KEYS))))
     manifest = {"generator": GENERATOR, "title": spec.get("title", ""), "genre": genre, "palette": pal.name,
+                "style": a.style or spec.get("style") or gdef.get("style") or "flat",
                 "models": [], "sprites": [], "textures": [], "skyboxes": [], "art": []}
     previews, models, kinds, metas, lods_out, model_files = [], {}, {}, {}, {}, {}
     tex_maps, sprite_imgs, sky_imgs = {}, [], {}
@@ -146,11 +186,16 @@ def main():
         raw_tris = int(raw.triangle_count())
         m = X.clean_mesh(raw) if optimize else raw
         m.name = name
-        models[name] = m
         prop = ms["prop"]
         kinds[name] = prop
         meta = CAT.meta(prop) if prop in CAT.CATALOG else {"collider": "none", "category": "scene", "spin": False, "tags": []}
         metas[name] = meta
+        style = ms.get("style", gstyle)
+        unbaked = m
+        if style == "painted":
+            unbaked = _wonk(m, ms, meta, paint_opt, len(models))
+            m = _paint(unbaked, ms, meta, paint_opt, len(models), name)
+        models[name] = m
         files = []
         if "glb" in fmts:
             f = X.write_glb(m, os.path.join(out, "models", name + ".glb"), shading, mode)
@@ -162,7 +207,10 @@ def main():
             model_files.setdefault(name, []).append(f)
         lods_here = []
         if ms.get("lod", want_lods):
-            lm_list = X.make_lods(m)
+            lm_list = X.make_lods(unbaked)
+            if style == "painted":         # every LOD gets its own (smaller) painted atlas
+                lm_list = [(r, _paint(lm, dict(ms, atlas=max(128, _atlas_for(lm, ms, paint_opt) // 2)),
+                                      meta, paint_opt, len(models), name)) for r, lm in lm_list]
             if lm_list:
                 lods_out[name] = lm_list
             for li, (ratio, lm) in enumerate(lm_list):
@@ -173,24 +221,28 @@ def main():
         lo, hi = m.bounds()
         manifest["models"].append({
             "name": name, "prop": prop, "genre": meta.get("genre", ""), "category": meta.get("category", ""),
+            "style": "painted" if X.has_texture(m) else "flat",
             "triangles": int(m.triangle_count()), "triangles_raw": raw_tris, "materials": len(m.materials),
             "budget": meta.get("budget", ""), "budget_tris": meta.get("budget_tris"), "collider": meta.get("collider"), "spin": bool(meta.get("spin", False)),
             "size_m": [round(float(x), 3) for x in (hi - lo)], "bounds_min": [round(float(x), 3) for x in lo],
             "bounds_max": [round(float(x), 3) for x in hi], "lods": lods_here,
             "files": [os.path.relpath(f, out) for f in files]})
         if want_preview and ms.get("preview", True):
-            previews.append(R.render(m, 320))
+            previews.append(R.render(m, 320, outline=None if X.has_texture(m) else "#000000"))
         print("  model %-18s %5d tris  %3d mats  %s" % (name, m.triangle_count(), len(m.materials),
                                                         " ".join("LOD%d=%d" % (i + 1, l["triangles"]) for i, l in enumerate(lods_here))))
 
     # ------------------------------------------------------------- sprites --
     for ss in spec.get("sprites", []):
+        if only and ss["model"] not in only:
+            continue                      # --only left this model out
         if ss["model"] not in models:
             raise SystemExit("sprite entry references unknown model %r" % ss["model"])
         m = models[ss["model"]]
         size = ss.get("size", 256)
         dirs = ss.get("directions", 1)
-        kw = {"outline": ss.get("outline", "#000000"), "shadow": ss.get("shadow", True), "toon": ss.get("toon", False)}
+        kw = {"outline": ss.get("outline", None if X.has_texture(m) else "#000000"), "shadow": ss.get("shadow", True),
+              "toon": ss.get("toon", False)}
         if ss.get("iso", False):
             frames = [R.iso_sprite(m, size, d, **kw) for d in range(dirs)]
         else:
@@ -212,13 +264,16 @@ def main():
         if ts["type"] not in T.TEXTURES:
             raise SystemExit("unknown texture type %r - choose from %s" % (ts["type"], ", ".join(sorted(T.TEXTURES))))
         fn = T.TEXTURES[ts["type"]]
-        kw = {k: v for k, v in ts.items() if k not in ("type", "name", "size")}
+        kw = {k: v for k, v in ts.items() if k not in ("type", "name", "size", "style")}
         maps = fn(ts.get("size", 1024), **kw)
+        if ts.get("style", gstyle) == "painted":
+            maps = PT.paint_texture(maps, bands=paint_opt.get("bands", 3))
         name = ts.get("name", ts["type"])
         tex_maps[name] = maps
         paths = T.save_set(maps, os.path.join(out, "textures", name), name)
         T.tile_preview(maps["albedo"], 2).resize((512, 512)).save(os.path.join(out, "textures", name, "_tiled_preview.png"))
-        manifest["textures"].append({"name": name, "type": ts["type"], "maps": sorted(maps), "size": ts.get("size", 1024),
+        manifest["textures"].append({"name": name, "type": ts["type"], "style": ts.get("style", gstyle),
+                                     "maps": sorted(maps), "size": ts.get("size", 1024),
                                      "files": [os.path.relpath(p, out) for p in paths]})
         if want_preview:
             previews.append(maps["albedo"].convert("RGBA"))
@@ -282,6 +337,9 @@ def main():
                 m = X.clean_mesh(build_model(ms, pal, "art"))
             else:
                 raise SystemExit("art entry needs \"model\", \"prop\" or \"items\": %r" % (ae,))
+            if gstyle == "painted" and not X.has_texture(m):
+                m = X.clean_mesh(m)
+                m = _paint(_wonk(m, {}, {}, paint_opt, 1), {"atlas": ae.get("atlas", 2048)}, {}, paint_opt, 1, ref)
             width, height = int(ae.get("width", 1280)), int(ae.get("height", 720))
             name = str(ae.get("name") or (ref + "_" + preset)).replace(" ", "_")
             if name.lower().endswith(".png"):

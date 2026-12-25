@@ -50,6 +50,7 @@ GameKit/
   Runtime/GameKitPickup.cs    spin/bob helper on pickup prefabs
   Runtime/GameKitPulse.cs     emission flicker + light pulse on glowing prefabs
   Models/<name>.obj + .mtl    one OBJ per model (LOD0), metres, pivot at base
+  Models/<name>_painted.png   baked colour atlas of a hand-painted model (LODs: Models/LODs/<name>_LODn_painted.png)
   Models/LODs/<name>_LOD1.obj + .mtl, _LOD2.obj + .mtl   (only when the model has LODs)
   Models/glTF/<name>.glb      only when "glb": true in the unity spec (for glTFast users)
   Textures/<set>/<set>_albedo|normal|roughness|ao|height[_metallic].png
@@ -67,6 +68,7 @@ After setup Unity adds `GameKit/Materials/` and `GameKit/Prefabs/` (inside `Asse
 | Trigger | Action |
 |---|---|
 | `OnPreprocessTexture` — files under `GameKit/Textures/` | `*_normal` → Normal Map; `*_roughness`, `*_ao`, `*_height`, `*_metallic`, `*_smoothness`, `*_mask`, `*_emission` → linear (sRGB off); everything else (albedo) sRGB; Repeat wrap; mipmaps on; aniso 4; max size at least 2048 |
+| `OnPreprocessTexture` — `GameKit/Models/**/*_painted.png` | hand-painted atlas: sRGB, Clamp wrap (every triangle owns its patch), bilinear, mipmaps, aniso 2, high-quality compression, max size at least 2048 |
 | `OnPreprocessTexture` — `GameKit/Sprites/` | Sprite type, pixels-per-unit from the manifest (`pixels_per_unit`, default 100), alpha is transparency, no mipmaps, Clamp wrap. Multi-frame sheets are sliced horizontally into `<name>_0 ... _n` (Bottom-Center pivot); single sprites stay Single |
 | `OnPreprocessTexture` — `GameKit/Skybox/` | Default texture, sRGB, wrapU Repeat / wrapV Clamp, no mipmaps, max size 4096, aniso 0, NPOT scale off |
 | `OnPreprocessModel` — `GameKit/Models/**` | scale 1 (metres), no cameras/lights/animation, normals imported, tangents calculated (MikkTSpace), **lightmap UVs generated** (`generateSecondaryUV`), polygon + vertex optimisation, vertex welding, mesh compression Medium, automatic colliders off. `isReadable` is enabled only when the kit contains a `mesh`/`hull` collider (convex MeshColliders need it) and only for `Models/` (not the LOD files) |
@@ -82,6 +84,11 @@ After setup Unity adds `GameKit/Materials/` and `GameKit/Prefabs/` (inside `Asse
    - `glass` — alpha-blended transparent (`alpha < 1`, e.g. window glass, ice), ZWrite off
    - `fx` — unlit **additive** HDR material for flames, halos, portals, runes, beams
      (built from `unlit=True` materials; colour boosted by `emissive_strength`)
+   - `painted` — hand-painted model (`"style": "painted"`): the baked atlas on an **Unlit**
+     material (`paint_unlit: true`, the light is in the paint) or a Lit one (`"unlit": false`
+     in the spec's `painted` block). One per model and one per LOD, named `gk_<model>_painted`.
+     Glow, glass and FX parts of a painted model keep their own `emissive` / `glass` / `fx`
+     materials.
 2. **Texture materials** — `<set>_mat` per texture set: albedo → Base Map, normal → Normal
    Map, AO → Occlusion Map; opaque, roughness 0.8.
 3. **Skybox materials** — `<sky>_skybox.mat` using `Skybox/Panoramic` (lat-long mapping,
@@ -99,6 +106,7 @@ pipeline. Prefabs keep working because material assets are updated in place.
 | Material kind | Built-in | URP | HDRP |
 |---|---|---|---|
 | `lit`, `emissive`, `glass` | `Standard` | `Universal Render Pipeline/Lit` | `HDRP/Lit` |
+| `painted` (unlit atlas) | `Unlit/Texture` | `Universal Render Pipeline/Unlit` (Base Map = atlas) | `HDRP/Unlit` (Color Map = atlas) |
 | `fx` (additive, unlit) | `Legacy Shaders/Particles/Additive` (fallback `Sprites/Default`, `Unlit/Transparent`) | `Universal Render Pipeline/Unlit` (Surface Transparent, Blend Additive, SrcAlpha One, ZWrite off, double-sided) | `HDRP/Unlit` (Surface Transparent, Blend Additive, HDR `_EmissiveColor`, ZWrite off, double-sided) |
 
 Emission uses `_EmissionColor` + `_EMISSION` keyword (Built-in/URP) and `_EmissiveColor`

@@ -12,6 +12,9 @@ Two material modes:
   "palette"              ONE material + a small palette texture; faces get UVs
                          into its colour cells. One draw call per prop, and you
                          can recolour a whole set by editing one PNG.
+  (automatic)            a mesh with a baked .texture (painted.bake) is always
+                         written as ONE textured material; KHR_materials_unlit
+                         when the paint already holds the lighting.
 
 Every exported primitive is vertex-deduplicated (coplanar flat-shaded faces
 share vertices) and uses 16-bit indices whenever it fits, so files stay small
@@ -27,7 +30,7 @@ from PIL import Image
 
 from gamekit.palette import rgba
 
-GENERATOR = "gamekit3d 2.0"
+GENERATOR = "gamekit3d 2.1"
 
 
 def srgb_to_linear(c):
@@ -171,6 +174,15 @@ def palette_texture(materials, cell=8):
 
 # --------------------------------------------------------------- materials --
 
+def _is_painted(mat):
+    return getattr(mat, "texture", None) == "painted"
+
+
+def has_texture(mesh):
+    """True for a mesh with a baked base-colour atlas and UVs (hand-painted)."""
+    return getattr(mesh, "texture", None) is not None and getattr(mesh, "uv", None) is not None
+
+
 def _gltf_material(m, exts):
     """glTF 2.0 material dict for a Mesh Material (PBR + optional extensions)."""
     rgb = [float(x) for x in srgb_to_linear(rgba(m.color)[:3])]
@@ -255,7 +267,33 @@ def write_glb(mesh, path, shading="flat", mode="materials", name=None, extras=No
     if extras:
         gltf["asset"]["extras"] = extras
     prims = []
-    if mode == "palette":
+    if has_texture(mesh):
+        # material 0 = painted atlas (textured), the rest = FX / glass / glow parts
+        buf = io.BytesIO()
+        mesh.texture.convert("RGB").save(buf, "PNG", optimize=True)
+        iv = add_view(buf.getvalue())
+        gltf["images"] = [{"bufferView": iv, "mimeType": "image/png", "name": name + "_painted"}]
+        # linear + trilinear mips; clamp so atlas patches never pull the far edge in
+        gltf["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 33071, "wrapT": 33071}]
+        gltf["textures"] = [{"sampler": 0, "source": 0}]
+        gm = []
+        for k, m in enumerate(mats):
+            faces = np.nonzero(mesh.fm == k)[0]
+            if not len(faces):
+                continue
+            pos, nrm, idx, uv = _geometry(mesh, faces, "flat")
+            if _is_painted(m):
+                mat = {"name": m.name, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0},
+                                                                "metallicFactor": 0.0, "roughnessFactor": 0.9}}
+                if getattr(mesh, "tex_unlit", False):
+                    mat["extensions"] = {"KHR_materials_unlit": {}}
+                    exts.add("KHR_materials_unlit")
+            else:
+                mat, uv = _gltf_material(m, exts), None
+            gm.append(mat)
+            prims.append(add_prim(pos, nrm, idx, uv, len(gm) - 1))
+        gltf["materials"] = gm
+    elif mode == "palette":
         img, uvs = palette_texture(mats)
         uv_face = np.array([uvs[int(k)] if 0 <= int(k) < len(uvs) else (0.0, 0.5) for k in mesh.fm], np.float32)
         allf = np.arange(len(mesh.f))
@@ -310,17 +348,23 @@ def write_obj(mesh, path, shading="flat", extras=None):
     mtl_name = os.path.basename(base) + ".mtl"
     os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
     lines = ["# gamekit3d", "# generator " + GENERATOR, "mtllib " + mtl_name, "o " + mesh.name]
+    tex_name = None
+    if has_texture(mesh):
+        tex_name = os.path.basename(base) + "_painted.png"
+        mesh.texture.convert("RGB").save(os.path.join(os.path.dirname(os.path.abspath(path)), tex_name), optimize=True)
     vo = no = vt = 0
     for k, m in enumerate(mesh.materials):
         faces = np.nonzero(mesh.fm == k)[0]
         if not len(faces):
             continue
-        pos, nrm, idx, uv = _geometry(mesh, faces, shading)
+        pos, nrm, idx, uv = _geometry(mesh, faces, "flat" if tex_name else shading)
+        if tex_name and not _is_painted(m):
+            uv = None
         lines.append("usemtl " + m.name)
         lines += ["v %.5f %.5f %.5f" % tuple(p) for p in pos]
         lines += ["vn %.4f %.4f %.4f" % tuple(n) for n in nrm]
         if uv is not None:
-            lines += ["vt %.5f %.5f" % tuple(t) for t in uv]
+            lines += ["vt %.5f %.5f" % (t[0], 1.0 - t[1]) for t in uv]   # OBJ: origin bottom-left
         for t in idx.reshape(-1, 3):
             if uv is not None:
                 lines.append("f " + " ".join("%d/%d/%d" % (vo + i + 1, vt + i + 1, no + i + 1) for i in t))
@@ -334,6 +378,12 @@ def write_obj(mesh, path, shading="flat", extras=None):
         f.write("\n".join(lines) + "\n")
     ml = ["# gamekit3d materials"]
     for m in mesh.materials:
+        if tex_name and _is_painted(m):
+            unl = bool(getattr(mesh, "tex_unlit", False))
+            ml += ["newmtl " + m.name, "Kd 1 1 1", "Ka 0 0 0", "Ks 0 0 0", "Ns 4", "d 1",
+                   "illum %d" % (0 if unl else 1), "map_Kd " + tex_name,
+                   "# gamekit: painted" + (" unlit" if unl else ""), ""]
+            continue
         r, g, b = [c / 255 for c in rgba(m.color)[:3]]
         alpha = float(getattr(m, "alpha", 1.0))
         ml += ["newmtl " + m.name, "Kd %.4f %.4f %.4f" % (r, g, b), "Ka 0 0 0",
