@@ -1,0 +1,732 @@
+{
+ "genre": "cozy",
+ "title": "Cozy Village Showcase",
+ "out": "out/showcase",
+ "format": [
+  "glb",
+  "obj"
+ ],
+ "shading": "flat",
+ "lod": true,
+ "unity": {
+  "pixels_per_unit": 100,
+  "glb": false,
+  "ground_texture": "grass",
+  "sky": "sky_sunset"
+ },
+ "models": [
+  {
+   "prop": "cottage"
+  },
+  {
+   "prop": "cabin"
+  },
+  {
+   "prop": "well"
+  },
+  {
+   "prop": "campfire"
+  },
+  {
+   "prop": "lantern_post"
+  },
+  {
+   "prop": "bench"
+  },
+  {
+   "prop": "tea_table"
+  },
+  {
+   "prop": "flower_pot"
+  },
+  {
+   "prop": "picket_fence"
+  },
+  {
+   "prop": "mailbox"
+  },
+  {
+   "prop": "garden_plot"
+  },
+  {
+   "prop": "scarecrow"
+  },
+  {
+   "prop": "wheelbarrow"
+  },
+  {
+   "prop": "tree_stump"
+  },
+  {
+   "prop": "bush"
+  },
+  {
+   "prop": "hanging_sign"
+  },
+  {
+   "prop": "bookshelf"
+  },
+  {
+   "prop": "sofa"
+  },
+  {
+   "prop": "fireplace"
+  },
+  {
+   "prop": "bed"
+  },
+  {
+   "prop": "crate"
+  },
+  {
+   "prop": "barrel"
+  },
+  {
+   "prop": "chest"
+  },
+  {
+   "prop": "pine_tree"
+  },
+  {
+   "prop": "round_tree"
+  },
+  {
+   "prop": "rock"
+  },
+  {
+   "prop": "mushroom"
+  }
+ ],
+ "sprites": [
+  {
+   "model": "cottage",
+   "directions": 4,
+   "size": 160,
+   "name": "cottage_4dir"
+  },
+  {
+   "model": "campfire",
+   "iso": true,
+   "size": 192
+  },
+  {
+   "model": "pine_tree",
+   "iso": true,
+   "size": 192
+  }
+ ],
+ "textures": [
+  {
+   "type": "grass",
+   "size": 1024
+  },
+  {
+   "type": "planks",
+   "size": 512
+  },
+  {
+   "type": "roof_tiles",
+   "size": 512
+  },
+  {
+   "type": "moss_stone",
+   "size": 512
+  },
+  {
+   "type": "cobblestone",
+   "size": 512
+  },
+  {
+   "type": "fabric",
+   "size": 512
+  }
+ ],
+ "skybox": [
+  {
+   "preset": "sunset",
+   "name": "sky_sunset",
+   "equirect": 1024
+  }
+ ],
+ "art": [
+  {
+   "name": "showcase_village",
+   "preset": "golden_hour",
+   "width": 1280,
+   "height": 720,
+   "items": [
+    {
+     "prop": "pine_tree",
+     "at": [
+      -3.4,
+      0,
+      0.91
+     ],
+     "scale": 1.45
+    },
+    {
+     "prop": "round_tree",
+     "at": [
+      -2.69,
+      0,
+      -0.41
+     ],
+     "scale": 1.3
+    },
+    {
+     "prop": "pine_tree",
+     "at": [
+      -1.56,
+      0,
+      -1.62
+     ],
+     "scale": 1.55
+    },
+    {
+     "prop": "round_tree",
+     "at": [
+      -0.22,
+      0,
+      -2.56
+     ],
+     "scale": 1.35
+    },
+    {
+     "prop": "pine_tree",
+     "at": [
+      1.52,
+      0,
+      -3.26
+     ],
+     "scale": 1.55
+    },
+    {
+     "prop": "round_tree",
+     "at": [
+      2.62,
+      0,
+      -3.25
+     ],
+     "scale": 1.3
+    },
+    {
+     "prop": "round_tree",
+     "at": [
+      -3.2,
+      0,
+      0.26
+     ],
+     "scale": 1.25
+    },
+    {
+     "prop": "round_tree",
+     "at": [
+      -0.75,
+      0,
+      -1.98
+     ],
+     "scale": 1.3
+    },
+    {
+     "prop": "round_tree",
+     "at": [
+      0.61,
+      0,
+      -2.83
+     ],
+     "scale": 1.25
+    },
+    {
+     "prop": "pine_tree",
+     "at": [
+      3.33,
+      0,
+      -2.98
+     ],
+     "scale": 1.4
+    },
+    {
+     "prop": "cottage",
+     "at": [
+      -1.35,
+      0,
+      0.67
+     ],
+     "rotate": 8
+    },
+    {
+     "prop": "cabin",
+     "at": [
+      1.14,
+      0,
+      -1.93
+     ],
+     "rotate": -12
+    },
+    {
+     "prop": "lantern_post",
+     "at": [
+      -2.15,
+      0,
+      2.72
+     ],
+     "rotate": 10
+    },
+    {
+     "prop": "lantern_post",
+     "at": [
+      0.59,
+      0,
+      0.08
+     ],
+     "rotate": -20
+    },
+    {
+     "prop": "well",
+     "at": [
+      1.51,
+      0,
+      0.56
+     ],
+     "rotate": 20
+    },
+    {
+     "prop": "tea_table",
+     "at": [
+      -0.61,
+      0,
+      2.6
+     ]
+    },
+    {
+     "prop": "bench",
+     "at": [
+      -1.53,
+      0,
+      3.1
+     ],
+     "rotate": 72
+    },
+    {
+     "prop": "bench",
+     "at": [
+      0.66,
+      0,
+      2.27
+     ],
+     "rotate": -12
+    },
+    {
+     "prop": "flower_pot",
+     "at": [
+      -2.01,
+      0,
+      2.34
+     ]
+    },
+    {
+     "prop": "flower_pot",
+     "at": [
+      0.24,
+      0,
+      0.96
+     ]
+    },
+    {
+     "prop": "flower_pot",
+     "at": [
+      2.28,
+      0,
+      0.08
+     ]
+    },
+    {
+     "prop": "picket_fence",
+     "at": [
+      -0.74,
+      0,
+      3.9
+     ],
+     "rotate": 28
+    },
+    {
+     "prop": "picket_fence",
+     "at": [
+      4.11,
+      0,
+      0.12
+     ],
+     "rotate": -24
+    },
+    {
+     "prop": "mailbox",
+     "at": [
+      3.0,
+      0,
+      0.65
+     ],
+     "rotate": 12
+    },
+    {
+     "prop": "crate",
+     "at": [
+      0.28,
+      0,
+      -0.17
+     ],
+     "rotate": 14
+    },
+    {
+     "prop": "barrel",
+     "at": [
+      0.34,
+      0,
+      -0.65
+     ]
+    },
+    {
+     "prop": "bush",
+     "at": [
+      -2.24,
+      0,
+      -0.11
+     ],
+     "scale": 1.15
+    },
+    {
+     "prop": "bush",
+     "at": [
+      -0.35,
+      0,
+      -1.75
+     ],
+     "scale": 1.05
+    },
+    {
+     "prop": "bush",
+     "at": [
+      3.23,
+      0,
+      -2.2
+     ],
+     "scale": 1.15
+    },
+    {
+     "prop": "bush",
+     "at": [
+      3.21,
+      0,
+      -0.33
+     ],
+     "scale": 0.95
+    },
+    {
+     "prop": "mushroom",
+     "at": [
+      -2.05,
+      0,
+      3.13
+     ],
+     "scale": 1.1
+    },
+    {
+     "prop": "rock",
+     "at": [
+      -2.86,
+      0,
+      0.49
+     ],
+     "rotate": 25,
+     "scale": 0.85
+    }
+   ],
+   "fov": 24,
+   "margin": 0.05,
+   "pitch": 14
+  },
+  {
+   "name": "showcase_hearth",
+   "preset": "golden_hour",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {
+     "prop": "fireplace",
+     "at": [
+      -1.2,
+      0,
+      -0.69
+     ]
+    },
+    {
+     "prop": "bookshelf",
+     "at": [
+      0.02,
+      0,
+      -1.97
+     ],
+     "rotate": -6
+    },
+    {
+     "prop": "bookshelf",
+     "at": [
+      -2.51,
+      0,
+      0.39
+     ],
+     "rotate": 12
+    },
+    {
+     "prop": "sofa",
+     "at": [
+      0.56,
+      0,
+      0.02
+     ],
+     "rotate": 8
+    },
+    {
+     "prop": "tea_table",
+     "at": [
+      2.1,
+      0,
+      -0.61
+     ]
+    },
+    {
+     "prop": "bed",
+     "at": [
+      -1.06,
+      0,
+      2.17
+     ],
+     "rotate": 35
+    },
+    {
+     "prop": "flower_pot",
+     "at": [
+      -0.07,
+      0,
+      1.4
+     ]
+    },
+    {
+     "prop": "chest",
+     "at": [
+      2.2,
+      0,
+      0.33
+     ],
+     "rotate": -15
+    },
+    {
+     "prop": "lantern_post",
+     "at": [
+      2.07,
+      0,
+      -2.11
+     ]
+    },
+    {
+     "prop": "hanging_sign",
+     "at": [
+      -2.16,
+      0,
+      1.9
+     ],
+     "rotate": 20
+    }
+   ],
+   "margin": 0.07,
+   "fov": 24
+  },
+  {
+   "name": "showcase_farm",
+   "preset": "golden_hour",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {
+     "prop": "round_tree",
+     "at": [
+      -2.36,
+      0,
+      -0.26
+     ],
+     "scale": 1.35
+    },
+    {
+     "prop": "round_tree",
+     "at": [
+      -0.74,
+      0,
+      -1.78
+     ],
+     "scale": 1.5
+    },
+    {
+     "prop": "pine_tree",
+     "at": [
+      1.13,
+      0,
+      -2.72
+     ],
+     "scale": 1.55
+    },
+    {
+     "prop": "picket_fence",
+     "at": [
+      -1.62,
+      0,
+      0.42
+     ],
+     "rotate": 4
+    },
+    {
+     "prop": "picket_fence",
+     "at": [
+      -0.25,
+      0,
+      -0.69
+     ],
+     "rotate": 4
+    },
+    {
+     "prop": "picket_fence",
+     "at": [
+      1.12,
+      0,
+      -1.81
+     ],
+     "rotate": 4
+    },
+    {
+     "prop": "picket_fence",
+     "at": [
+      -1.67,
+      0,
+      1.49
+     ],
+     "rotate": 86
+    },
+    {
+     "prop": "picket_fence",
+     "at": [
+      -0.66,
+      0,
+      2.78
+     ],
+     "rotate": 86
+    },
+    {
+     "prop": "tree_stump",
+     "at": [
+      -2.19,
+      0,
+      0.29
+     ]
+    },
+    {
+     "prop": "garden_plot",
+     "at": [
+      -0.41,
+      0,
+      1.03
+     ],
+     "rotate": 4
+    },
+    {
+     "prop": "garden_plot",
+     "at": [
+      0.37,
+      0,
+      2.03
+     ],
+     "rotate": 2
+    },
+    {
+     "prop": "garden_plot",
+     "at": [
+      0.69,
+      0,
+      0.17
+     ],
+     "rotate": -3
+    },
+    {
+     "prop": "garden_plot",
+     "at": [
+      1.47,
+      0,
+      1.18
+     ],
+     "rotate": -2
+    },
+    {
+     "prop": "scarecrow",
+     "at": [
+      1.33,
+      0,
+      -0.8
+     ],
+     "rotate": -10
+    },
+    {
+     "prop": "wheelbarrow",
+     "at": [
+      2.22,
+      0,
+      0.28
+     ],
+     "rotate": -30
+    },
+    {
+     "prop": "mailbox",
+     "at": [
+      3.45,
+      0,
+      0.46
+     ],
+     "rotate": 12
+    },
+    {
+     "prop": "bush",
+     "at": [
+      1.89,
+      0,
+      -2.48
+     ],
+     "scale": 1.1
+    },
+    {
+     "prop": "crate",
+     "at": [
+      -0.13,
+      0,
+      3.0
+     ],
+     "rotate": 12
+    },
+    {
+     "prop": "barrel",
+     "at": [
+      3.02,
+      0,
+      -0.77
+     ]
+    },
+    {
+     "prop": "mushroom",
+     "at": [
+      2.11,
+      0,
+      -0.47
+     ]
+    }
+   ],
+   "margin": 0.05,
+   "fov": 25,
+   "pitch": 13
+  }
+ ]
+}

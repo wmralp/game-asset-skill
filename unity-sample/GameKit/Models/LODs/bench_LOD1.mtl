@@ -1,0 +1,100 @@
+# gamekit3d materials
+newmtl gk_bench_slat
+Kd 0.7255 0.5098 0.3490
+Ka 0 0 0
+Ks 0.150 0.150 0.150
+Ns 64.0
+Pm 0.000
+Pr 0.700
+d 1.0000
+illum 2
+
+newmtl gk_bench_slat_2
+Kd 0.7412 0.5412 0.3961
+Ka 0 0 0
+Ks 0.150 0.150 0.150
+Ns 64.0
+Pm 0.000
+Pr 0.700
+d 1.0000
+illum 2
+
+newmtl gk_bench_slat_3
+Kd 0.7569 0.5725 0.4353
+Ka 0 0 0
+Ks 0.150 0.150 0.150
+Ns 64.0
+Pm 0.000
+Pr 0.700
+d 1.0000
+illum 2
+
+newmtl gk_bench_back
+Kd 0.7255 0.5098 0.3490
+Ka 0 0 0
+Ks 0.150 0.150 0.150
+Ns 64.0
+Pm 0.000
+Pr 0.700
+d 1.0000
+illum 2
+
+newmtl gk_bench_back_2
+Kd 0.7373 0.5333 0.3843
+Ka 0 0 0
+Ks 0.150 0.150 0.150
+Ns 64.0
+Pm 0.000
+Pr 0.700
+d 1.0000
+illum 2
+
+newmtl gk_bench_back_3
+Kd 0.7490 0.5569 0.4157
+Ka 0 0 0
+Ks 0.150 0.150 0.150
+Ns 64.0
+Pm 0.000
+Pr 0.700
+d 1.0000
+illum 2
+
+newmtl gk_bench_leg
+Kd 0.2902 0.3098 0.3529
+Ka 0 0 0
+Ks 0.250 0.250 0.250
+Ns 104.0
+Pm 0.600
+Pr 0.500
+d 1.0000
+illum 2
+
+newmtl gk_bench_rail
+Kd 0.2902 0.3098 0.3529
+Ka 0 0 0
+Ks 0.250 0.250 0.250
+Ns 104.0
+Pm 0.600
+Pr 0.500
+d 1.0000
+illum 2
+
+newmtl gk_bench_arm
+Kd 0.2902 0.3098 0.3529
+Ka 0 0 0
+Ks 0.250 0.250 0.250
+Ns 104.0
+Pm 0.600
+Pr 0.500
+d 1.0000
+illum 2
+
+newmtl gk_bench_backpost
+Kd 0.2902 0.3098 0.3529
+Ka 0 0 0
+Ks 0.250 0.250 0.250
+Ns 104.0
+Pm 0.600
+Pr 0.500
+d 1.0000
+illum 2

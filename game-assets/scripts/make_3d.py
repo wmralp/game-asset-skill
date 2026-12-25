@@ -1,79 +1,192 @@
 #!/usr/bin/env python3
-"""Build 3D game assets from a JSON spec: low-poly models (.glb/.obj),
-pre-rendered sprites, seamless PBR texture sets and skyboxes.
+"""Build 3D game assets from a JSON spec.
+
+Outputs: optimized low-poly models (.glb / .obj + .mtl, with LODs), pre-rendered
+sprites, seamless PBR texture sets, procedural skyboxes, cinematic key art
+(art/<name>.png) and an optional Unity-ready "GameKit" folder.
 
     python3 scripts/make_3d.py examples/world3d.json --out out/world3d
+    python3 scripts/make_3d.py --list            # every prop, grouped by genre
+    python3 scripts/make_3d.py --list cozy       # props of one genre
+    python3 scripts/make_3d.py --presets         # cinematic light presets
+    python3 scripts/make_3d.py spec.json --only cottage,well --no-art
 
-See references/3d-guide.md for every option.
+See references/spec-format.md, references/cinematic.md and references/unity-guide.md.
 """
 import argparse
+import difflib
 import json
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image  # noqa: E402
 from gamekit import Palette, export as E2  # noqa: E402
-from gamekit3d import props as P, export3d as X, render as R, textures as T  # noqa: E402
-from gamekit3d.mesh import merge  # noqa: E402
+from gamekit3d import catalog as CAT, export3d as X, render as R, textures as T, cinematic as C  # noqa: E402
 from gamekit3d import unity as U  # noqa: E402
+from gamekit3d.mesh import merge  # noqa: E402
 
-RESERVED = {"prop", "name", "at", "rotate", "scale", "items"}
+GENERATOR = "gamekit3d 2.0"
+RESERVED = {"prop", "name", "at", "rotate", "scale", "items", "lod", "preview"}
+ART_KEYS = {"name", "model", "prop", "items", "preset", "width", "height"}
 
 
-def build_model(spec, pal):
+def _prop_fn(name, where=""):
+    try:
+        return CAT.PROPS[name]
+    except KeyError:
+        near = difflib.get_close_matches(str(name), list(CAT.PROPS), n=5, cutoff=0.45)
+        msg = "unknown prop %r%s" % (name, (" in " + where) if where else "")
+        if near:
+            msg += " - did you mean: " + ", ".join(near) + "?"
+        raise SystemExit(msg + "\nRun 'python scripts/make_3d.py --list' to see all %d props." % len(CAT.PROPS))
+
+
+def _apply_rot(m, rot):
+    if isinstance(rot, (list, tuple)) and len(rot) == 2 and isinstance(rot[0], str):
+        m.rotate(rot[0], rot[1])
+    elif isinstance(rot, (list, tuple)) and rot and isinstance(rot[0], (list, tuple)):
+        for axis, deg in rot:
+            m.rotate(axis, deg)
+    elif rot is not None:
+        m.rotate("y", rot)
+
+
+def build_model(spec, pal, where=""):
+    """Build one model (or a scene of items) from a spec dict."""
     if spec["prop"] == "scene":
-        parts = []
-        for it in spec["items"]:
-            parts.append(build_model(it, pal))
-        return merge(*parts, name=spec.get("name", "scene"))
-    fn = P.PROPS[spec["prop"]]
-    kw = {k: v for k, v in spec.items() if k not in RESERVED}
-    m = fn(palette=pal, **kw)
+        parts = [build_model(it, pal, where) for it in spec.get("items", [])]
+        m = merge(*parts, name=spec.get("name", "scene"))
+    else:
+        fn = _prop_fn(spec["prop"], where or "spec")
+        kw = {k: v for k, v in spec.items() if k not in RESERVED}
+        m = fn(palette=pal, **kw)
     if "scale" in spec:
         s = spec["scale"]
         m.scale(*(s if isinstance(s, list) else [s]))
     if "rotate" in spec:
-        m.rotate("y", spec["rotate"])
+        _apply_rot(m, spec["rotate"])
     if "at" in spec:
         m.translate(*spec["at"])
-    m.name = spec.get("name", spec["prop"])
+    m.name = spec.get("name", spec.get("prop", "scene"))
     return m
+
+
+def _print_list(genre=None, pal_name=None):
+    genres = [genre] if genre else list(CAT.GENRES)
+    for g in genres:
+        if g not in CAT.GENRES:
+            raise SystemExit("unknown genre %r - choose from %s" % (g, ", ".join(CAT.GENRES)))
+        info = CAT.GENRES[g]
+        rows = [v for v in CAT.CATALOG.values() if v["genre"] == g]
+        print("\n== %s - %s (%d props) ==" % (g, info["title"], len(rows)))
+        print("   palette '%s'  cinematic preset '%s'  skybox '%s'" % (info["palette"], info["preset"], info["sky"]))
+        for v in rows:
+            print("   %-18s %-10s %-7s %s" % (v["name"], v["category"], v["budget"], v["desc"]))
+    print("\n%d props in %d genres. Use them in a spec: {\"prop\": \"cottage\", \"at\": [0, 0, 0]}" % (
+        len(CAT.CATALOG), len(CAT.GENRES)))
+
+
+def _print_presets():
+    print("Cinematic presets (use as \"preset\" in art entries):")
+    for g, info in CAT.GENRES.items():
+        print("   %-9s %s" % (g, info["preset"]))
+    print("\nAll presets: " + ", ".join(C.presets()))
+    print("Aliases: " + ", ".join("%s->%s" % kv for kv in sorted(C.ALIASES.items())))
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("spec")
-    ap.add_argument("--out")
+    ap.add_argument("spec", nargs="?", help="JSON spec file")
+    ap.add_argument("--out", help="output folder (default: spec 'out' or out/3d)")
+    ap.add_argument("--list", nargs="?", const="", default=None, metavar="GENRE", help="list props (optionally for one genre) and exit")
+    ap.add_argument("--presets", action="store_true", help="list cinematic presets and exit")
+    ap.add_argument("--only", help="comma separated model names: build only these (plus art for them)")
+    ap.add_argument("--no-art", action="store_true", help="skip cinematic key art")
+    ap.add_argument("--no-preview", action="store_true", help="skip contact sheet previews (faster)")
+    ap.add_argument("--no-unity", action="store_true", help="skip the Unity GameKit folder even if the spec asks for it")
     a = ap.parse_args()
+    if a.presets:
+        _print_presets()
+        return
+    if a.list is not None:
+        _print_list(a.list or None)
+        return
+    if not a.spec:
+        ap.error("a spec file is required (or use --list / --presets)")
+
+    t_start = time.time()
     spec = json.load(open(a.spec, encoding="utf-8"))
-    pal = Palette(spec.get("palette", "candy"), spec.get("palette_data"))
+    genre = spec.get("genre", "")
+    if genre and genre not in CAT.GENRES:
+        raise SystemExit("unknown genre %r - choose from %s" % (genre, ", ".join(CAT.GENRES)))
+    gdef = CAT.genre_defaults(genre) if genre else {}
+    pal = Palette(spec.get("palette") or gdef.get("palette") or "candy", spec.get("palette_data"))
     out = a.out or spec.get("out", "out/3d")
     fmts = spec.get("format", ["glb", "obj"])
     mode = spec.get("mode", "materials")
     shading = spec.get("shading", "flat")
-    manifest = {"palette": pal.name, "models": [], "sprites": [], "textures": [], "skyboxes": []}
-    previews, models, kinds = [], {}, {}
+    optimize = spec.get("optimize", True)
+    want_preview = spec.get("preview", True) and not a.no_preview
+    want_art = (not a.no_art) and bool(spec.get("art"))
+    want_lods = bool(spec.get("lod", False))
+    only = set(x.strip() for x in a.only.split(",") if x.strip()) if a.only else None
+    manifest = {"generator": GENERATOR, "title": spec.get("title", ""), "genre": genre, "palette": pal.name,
+                "models": [], "sprites": [], "textures": [], "skyboxes": [], "art": []}
+    previews, models, kinds, metas, lods_out, model_files = [], {}, {}, {}, {}, {}
     tex_maps, sprite_imgs, sky_imgs = {}, [], {}
 
+    # ------------------------------------------------------------- models --
     for ms in spec.get("models", []):
-        m = build_model(ms, pal)
         name = ms.get("name", ms["prop"])
+        if only and name not in only:
+            continue
+        raw = build_model(ms, pal, "model %r" % name)
+        raw_tris = int(raw.triangle_count())
+        m = X.clean_mesh(raw) if optimize else raw
+        m.name = name
         models[name] = m
-        kinds[name] = ms["prop"]
+        prop = ms["prop"]
+        kinds[name] = prop
+        meta = CAT.meta(prop) if prop in CAT.CATALOG else {"collider": "none", "category": "scene", "spin": False, "tags": []}
+        metas[name] = meta
         files = []
         if "glb" in fmts:
-            files.append(X.write_glb(m, os.path.join(out, "models", name + ".glb"), shading, mode))
+            f = X.write_glb(m, os.path.join(out, "models", name + ".glb"), shading, mode)
+            files.append(f)
+            model_files.setdefault(name, []).append(f)
         if "obj" in fmts:
-            files.append(X.write_obj(m, os.path.join(out, "models", "obj", name + ".obj"), shading))
+            f = X.write_obj(m, os.path.join(out, "models", "obj", name + ".obj"), shading)
+            files.append(f)
+            model_files.setdefault(name, []).append(f)
+        lods_here = []
+        if ms.get("lod", want_lods):
+            lm_list = X.make_lods(m)
+            if lm_list:
+                lods_out[name] = lm_list
+            for li, (ratio, lm) in enumerate(lm_list):
+                lf = os.path.join(out, "models", "lod", "%s_LOD%d.obj" % (name, li + 1))
+                X.write_obj(lm, lf, shading)
+                files.append(lf)
+                lods_here.append({"file": os.path.relpath(lf, out), "ratio": ratio, "triangles": int(lm.triangle_count())})
         lo, hi = m.bounds()
-        manifest["models"].append({"name": name, "triangles": m.triangle_count(), "materials": len(m.materials),
-                                   "size_m": [round(float(x), 3) for x in (hi - lo)],
-                                   "files": [os.path.relpath(f, out) for f in files]})
-        if spec.get("preview", True):
+        manifest["models"].append({
+            "name": name, "prop": prop, "genre": meta.get("genre", ""), "category": meta.get("category", ""),
+            "triangles": int(m.triangle_count()), "triangles_raw": raw_tris, "materials": len(m.materials),
+            "budget": meta.get("budget", ""), "budget_tris": meta.get("budget_tris"), "collider": meta.get("collider"), "spin": bool(meta.get("spin", False)),
+            "size_m": [round(float(x), 3) for x in (hi - lo)], "bounds_min": [round(float(x), 3) for x in lo],
+            "bounds_max": [round(float(x), 3) for x in hi], "lods": lods_here,
+            "files": [os.path.relpath(f, out) for f in files]})
+        if want_preview and ms.get("preview", True):
             previews.append(R.render(m, 320))
+        print("  model %-18s %5d tris  %3d mats  %s" % (name, m.triangle_count(), len(m.materials),
+                                                        " ".join("LOD%d=%d" % (i + 1, l["triangles"]) for i, l in enumerate(lods_here))))
 
+    # ------------------------------------------------------------- sprites --
     for ss in spec.get("sprites", []):
+        if ss["model"] not in models:
+            raise SystemExit("sprite entry references unknown model %r" % ss["model"])
         m = models[ss["model"]]
         size = ss.get("size", 256)
         dirs = ss.get("directions", 1)
@@ -94,7 +207,10 @@ def main():
             info["path"] = os.path.relpath(info["path"], out)
             manifest["sprites"].append({"name": name, **info})
 
+    # ------------------------------------------------------------ textures --
     for ts in spec.get("textures", []):
+        if ts["type"] not in T.TEXTURES:
+            raise SystemExit("unknown texture type %r - choose from %s" % (ts["type"], ", ".join(sorted(T.TEXTURES))))
         fn = T.TEXTURES[ts["type"]]
         kw = {k: v for k, v in ts.items() if k not in ("type", "name", "size")}
         maps = fn(ts.get("size", 1024), **kw)
@@ -102,14 +218,20 @@ def main():
         tex_maps[name] = maps
         paths = T.save_set(maps, os.path.join(out, "textures", name), name)
         T.tile_preview(maps["albedo"], 2).resize((512, 512)).save(os.path.join(out, "textures", name, "_tiled_preview.png"))
-        manifest["textures"].append({"name": name, "maps": sorted(maps), "size": ts.get("size", 1024),
+        manifest["textures"].append({"name": name, "type": ts["type"], "maps": sorted(maps), "size": ts.get("size", 1024),
                                      "files": [os.path.relpath(p, out) for p in paths]})
-        previews.append(maps["albedo"].convert("RGBA"))
+        if want_preview:
+            previews.append(maps["albedo"].convert("RGBA"))
+        print("  texture %-16s %s" % (name, ",".join(sorted(maps))))
 
+    # ------------------------------------------------------------ skyboxes --
     for ks in spec.get("skybox", []):
-        kw = dict(T.SKY_PRESETS[ks.get("preset", "day")])
+        preset = ks.get("preset", "day")
+        if preset not in T.SKY_PRESETS:
+            raise SystemExit("unknown skybox preset %r - choose from %s" % (preset, ", ".join(T.SKY_PRESETS)))
+        kw = dict(T.SKY_PRESETS[preset])
         kw.update({k: v for k, v in ks.items() if k not in ("preset", "name", "equirect", "cube")})
-        name = ks.get("name", "sky_" + ks.get("preset", "day"))
+        name = ks.get("name", "sky_" + preset)
         d = os.path.join(out, "skybox", name)
         os.makedirs(d, exist_ok=True)
         files = []
@@ -118,27 +240,88 @@ def main():
             sky_imgs[name] = eq
             eq.save(os.path.join(d, name + "_equirect.png"), optimize=True)
             files.append(name + "_equirect.png")
-            previews.append(eq.resize((512, 256)).convert("RGBA"))
+            if want_preview:
+                previews.append(eq.resize((512, 256)).convert("RGBA"))
         if ks.get("cube"):
             for face, im in T.skybox_cube(ks["cube"], **kw).items():
                 im.save(os.path.join(d, "%s_%s.png" % (name, face)), optimize=True)
                 files.append("%s_%s.png" % (name, face))
-        manifest["skyboxes"].append({"name": name, "files": [os.path.join("skybox", name, f) for f in files]})
+        manifest["skyboxes"].append({"name": name, "preset": preset, "files": [os.path.join("skybox", name, f) for f in files]})
+        print("  skybox  %-16s %s" % (name, ",".join(files)))
 
-    os.makedirs(out, exist_ok=True)
-    if spec.get("unity"):
+    # ------------------------------------------------------- cinematic art --
+    if want_art:
+        default_preset = spec.get("art_preset") or gdef.get("preset") or "studio"
+        art_dir = os.path.join(out, "art")
+        for ae in spec["art"]:
+            if not isinstance(ae, dict):
+                raise SystemExit("art entries must be objects: {\"model\": \"cottage\", \"preset\": \"golden_hour\"}")
+            preset = ae.get("preset", default_preset)
+            if "items" in ae:
+                scene_spec = {"prop": "scene", "items": ae["items"], "name": ae.get("name", "scene")}
+                for k in ("at", "rotate", "scale"):
+                    if k in ae:
+                        scene_spec[k] = ae[k]
+                m = build_model(scene_spec, pal, "art scene")
+                ref = ae.get("name", "scene")
+            elif "model" in ae:
+                key = ae["model"]
+                ref = key
+                if key in models:
+                    m = models[key]
+                elif key in CAT.PROPS:
+                    ms = {k: v for k, v in ae.items() if k in ("scale", "rotate", "at")}
+                    ms["prop"] = key
+                    m = X.clean_mesh(build_model(ms, pal, "art"))
+                else:
+                    raise SystemExit("art entry references unknown model %r (add it to \"models\" or use a prop name)" % key)
+            elif "prop" in ae:
+                ref = ae["prop"]
+                ms = {k: v for k, v in ae.items() if k in ("scale", "rotate", "at")}
+                ms["prop"] = ae["prop"]
+                m = X.clean_mesh(build_model(ms, pal, "art"))
+            else:
+                raise SystemExit("art entry needs \"model\", \"prop\" or \"items\": %r" % (ae,))
+            width, height = int(ae.get("width", 1280)), int(ae.get("height", 720))
+            name = str(ae.get("name") or (ref + "_" + preset)).replace(" ", "_")
+            if name.lower().endswith(".png"):
+                name = name[:-4]
+            overrides = {k: v for k, v in ae.items() if k not in ART_KEYS}
+            t0 = time.time()
+            path = C.key_art(m, os.path.join(art_dir, name + ".png"), width, height, preset, **overrides)
+            manifest["art"].append({"name": name, "file": os.path.relpath(path, out), "model": ref, "preset": preset,
+                                    "width": width, "height": height})
+            if want_preview:
+                th = Image.open(path).convert("RGBA")
+                th.thumbnail((480, 320), Image.LANCZOS)
+                previews.append(th)
+            print("  art     %-28s preset=%-12s %dx%d  %.1fs" % (name, preset, width, height, time.time() - t0))
+
+    # --------------------------------------------------------------- unity --
+    if spec.get("unity") and not a.no_unity:
         uopt = spec["unity"] if isinstance(spec["unity"], dict) else {}
+        demo = {"ground_texture": uopt.get("ground_texture"), "sky": uopt.get("sky")}
         root = U.export_unity(os.path.join(out, "unity"), models, tex_maps, sprite_imgs, sky_imgs, kinds,
                               pixels_per_unit=uopt.get("pixels_per_unit", 100), palette_name=pal.name,
-                              glb=uopt.get("glb", True))
+                              glb=uopt.get("glb", False), meta=metas, lods=lods_out, demo=demo,
+                              genre=genre, shading=shading, title=spec.get("title", ""))
         manifest["unity"] = os.path.relpath(root, out)
         print("unity folder: %s (drag GameKit into Assets/)" % root)
+
+    # ------------------------------------------------------------- outputs --
+    os.makedirs(out, exist_ok=True)
     if previews:
         E2.contact_sheet(previews, os.path.join(out, "_preview.png"), cell=220, cols=5, labels=False)
+    manifest["stats"] = {"models": len(manifest["models"]), "triangles": sum(m["triangles"] for m in manifest["models"]),
+                         "triangles_raw": sum(m["triangles_raw"] for m in manifest["models"]),
+                         "lods": sum(len(m["lods"]) for m in manifest["models"]), "art": len(manifest["art"]),
+                         "sprites": len(manifest["sprites"]), "textures": len(manifest["textures"]),
+                         "skyboxes": len(manifest["skyboxes"]), "seconds": round(time.time() - t_start, 1)}
     with open(os.path.join(out, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=1)
-    print("models %d, sprites %d, textures %d, skyboxes %d -> %s" % (
-        len(manifest["models"]), len(manifest["sprites"]), len(manifest["textures"]), len(manifest["skyboxes"]), out))
+    print("models %d (%d tris), art %d, sprites %d, textures %d, skyboxes %d -> %s  [%.1fs]" % (
+        len(manifest["models"]), manifest["stats"]["triangles"], len(manifest["art"]), len(manifest["sprites"]),
+        len(manifest["textures"]), len(manifest["skyboxes"]), out, time.time() - t_start))
 
 
 if __name__ == "__main__":

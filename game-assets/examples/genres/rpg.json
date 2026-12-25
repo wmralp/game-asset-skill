@@ -1,0 +1,104 @@
+{
+ "genre": "rpg",
+ "title": "Fantasy RPG Starter Kit",
+ "out": "out/genres/rpg",
+ "format": ["glb", "obj"],
+ "shading": "flat",
+ "lod": true,
+ "unity": {
+  "pixels_per_unit": 100,
+  "glb": false,
+  "ground_texture": "cobblestone",
+  "sky": "sky_dusk"
+ },
+ "models": [
+  {"prop": "rpg_sword"},
+  {"prop": "rpg_axe"},
+  {"prop": "rpg_staff"},
+  {"prop": "rpg_bow"},
+  {"prop": "rpg_shield"},
+  {"prop": "rpg_helmet"},
+  {"prop": "potion", "name": "potion_red", "color": "red"},
+  {"prop": "potion", "name": "potion_blue", "color": "blue"},
+  {"prop": "potion", "name": "potion_green", "color": "green"},
+  {"prop": "rpg_key"},
+  {"prop": "crystal_cluster"},
+  {"prop": "rpg_torch"},
+  {"prop": "spell_book"},
+  {"prop": "quest_board"},
+  {"prop": "anvil"},
+  {"prop": "market_stall"},
+  {"prop": "castle_tower"},
+  {"prop": "castle_wall"},
+  {"prop": "dungeon_gate"},
+  {"prop": "portal_gate"},
+  {"prop": "rpg_fountain"},
+  {"prop": "rpg_chest"},
+  {"prop": "rpg_pillar"}
+ ],
+ "sprites": [
+  {"model": "rpg_sword", "iso": true, "size": 256},
+  {"model": "potion_red", "directions": 4, "size": 128, "name": "potion_4dir"},
+  {"model": "rpg_chest", "iso": true, "size": 192}
+ ],
+ "textures": [
+  {"type": "cobblestone", "size": 1024},
+  {"type": "moss_stone", "size": 512},
+  {"type": "bricks", "size": 512},
+  {"type": "roof_tiles", "size": 512}
+ ],
+ "skybox": [
+  {"preset": "dusk", "name": "sky_dusk", "equirect": 1024}
+ ],
+ "art": [
+  {
+   "name": "rpg_fountain_plaza",
+   "preset": "epic",
+   "width": 960,
+   "height": 540,
+   "margin": 0.09,
+   "items": [
+    {"prop": "rpg_fountain", "at": [0, 0, 0]},
+    {"prop": "rpg_pillar", "at": [-2.15, 0, -0.65], "rotate": 15},
+    {"prop": "rpg_pillar", "at": [2.15, 0, -0.65], "rotate": -15},
+    {"prop": "rpg_chest", "at": [1.3, 0, 1.2], "rotate": -28},
+    {"prop": "quest_board", "at": [-2.35, 0, 0.95], "rotate": 20},
+    {"prop": "crystal_cluster", "at": [2.55, 0, 0.55], "scale": 0.85}
+   ]
+  },
+  {
+   "name": "rpg_armory",
+   "preset": "studio",
+   "width": 960,
+   "height": 540,
+   "margin": 0.07,
+   "items": [
+    {"prop": "rpg_shield", "at": [0, 0, -0.1], "scale": 1.2},
+    {"prop": "rpg_sword", "at": [-0.62, 0, 0.05], "rotate": 18, "scale": 1.1},
+    {"prop": "rpg_axe", "at": [0.66, 0, 0.05], "rotate": -18, "scale": 1.1},
+    {"prop": "rpg_helmet", "at": [-1.15, 0, -0.35], "rotate": 26},
+    {"prop": "rpg_staff", "at": [1.05, 0, -0.5], "rotate": -8, "scale": 1.05},
+    {"prop": "potion", "color": "red", "at": [-0.3, 0, 0.62], "scale": 1.15},
+    {"prop": "potion", "color": "blue", "at": [0.26, 0, 0.66], "scale": 1.15},
+    {"prop": "spell_book", "at": [1.45, 0, 0.42], "rotate": -22, "scale": 1.1},
+    {"prop": "rpg_key", "at": [-1.45, 0, 0.42], "rotate": 15, "scale": 1.2}
+   ]
+  },
+  {
+   "name": "rpg_portal",
+   "preset": "moonlight",
+   "width": 960,
+   "height": 540,
+   "margin": 0.09,
+   "items": [
+    {"prop": "portal_gate", "at": [0, 0, -0.6]},
+    {"prop": "rpg_pillar", "at": [-1.95, 0, -0.35], "rotate": 12},
+    {"prop": "rpg_pillar", "at": [1.95, 0, -0.35], "rotate": -12},
+    {"prop": "rpg_torch", "at": [-1.4, 0, 0.35], "rotate": 20},
+    {"prop": "rpg_torch", "at": [1.4, 0, 0.35], "rotate": -20},
+    {"prop": "crystal_cluster", "at": [-0.95, 0, 0.95], "scale": 1.05},
+    {"prop": "crystal_cluster", "at": [1.0, 0, 1.0], "scale": 0.8}
+   ]
+  }
+ ]
+}

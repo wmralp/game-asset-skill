@@ -1,0 +1,92 @@
+{
+ "genre": "rhythm",
+ "title": "Rhythm & Music Starter Kit",
+ "out": "out/genres/rhythm",
+ "format": ["glb", "obj"],
+ "shading": "flat",
+ "lod": true,
+ "unity": {
+  "pixels_per_unit": 100,
+  "glb": false,
+  "ground_texture": "hex_floor",
+  "sky": "sky_night_city"
+ },
+ "models": [
+  {"prop": "speaker_stack"},
+  {"prop": "boombox"},
+  {"prop": "dj_turntable"},
+  {"prop": "spotlight"},
+  {"prop": "stage_truss"},
+  {"prop": "microphone"},
+  {"prop": "drum"},
+  {"prop": "guitar"},
+  {"prop": "keyboard"},
+  {"prop": "vinyl_disc"},
+  {"prop": "jukebox"},
+  {"prop": "neon_note", "name": "neon_note_pink", "color": "neon_pink"},
+  {"prop": "neon_note", "name": "neon_note_cyan", "color": "neon_cyan", "variant": "beamed"},
+  {"prop": "balloon_cluster"},
+  {"prop": "gift_box"},
+  {"prop": "cake"},
+  {"prop": "trophy"},
+  {"prop": "disco_ball"}
+ ],
+ "sprites": [
+  {"model": "boombox", "iso": true, "size": 192},
+  {"model": "neon_note_cyan", "iso": true, "size": 192},
+  {"model": "disco_ball", "iso": true, "size": 192}
+ ],
+ "textures": [
+  {"type": "hex_floor", "size": 1024},
+  {"type": "bricks", "size": 512},
+  {"type": "fabric", "size": 512}
+ ],
+ "skybox": [
+  {"preset": "night_city", "name": "sky_night_city", "equirect": 1024}
+ ],
+ "art": [
+  {
+   "name": "rhythm_stage",
+   "preset": "neon",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {"prop": "stage_truss", "at": [0, 0, -1.2]},
+    {"prop": "speaker_stack", "at": [-2.3, 0, -0.5], "rotate": 20},
+    {"prop": "speaker_stack", "at": [2.3, 0, -0.5], "rotate": -20},
+    {"prop": "microphone", "at": [0.55, 0, 0.55]},
+    {"prop": "guitar", "at": [-0.85, 0, 0.7], "rotate": 16},
+    {"prop": "drum", "at": [1.65, 0, 0.95]},
+    {"prop": "spotlight", "at": [-3.3, 0, 0.85], "rotate": 35}
+   ]
+  },
+  {
+   "name": "rhythm_booth",
+   "preset": "neon",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {"prop": "dj_turntable", "at": [0, 0, 0]},
+    {"prop": "boombox", "at": [-1.25, 0, 0.55], "rotate": 20},
+    {"prop": "vinyl_disc", "at": [1.1, 0, 0.45], "rotate": -15},
+    {"prop": "neon_note", "color": "neon_pink", "at": [1.95, 0, -0.35]},
+    {"prop": "neon_note", "color": "neon_cyan", "variant": "beamed", "at": [-2.15, 0, -0.45], "rotate": -14},
+    {"prop": "disco_ball", "at": [0.15, 2.3, -0.2]}
+   ]
+  },
+  {
+   "name": "rhythm_afterparty",
+   "preset": "party_bright",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {"prop": "cake", "at": [0, 0, 0], "scale": 1.1},
+    {"prop": "gift_box", "at": [-0.95, 0, 0.5], "rotate": 15, "scale": 1.1},
+    {"prop": "gift_box", "box": "blue", "lid": "pink", "at": [0.95, 0, 0.42], "rotate": -20, "scale": 1.1},
+    {"prop": "balloon_cluster", "at": [-1.6, 0, -0.5]},
+    {"prop": "trophy", "at": [1.5, 0, -0.25], "rotate": 12, "scale": 1.1},
+    {"prop": "jukebox", "at": [-2.3, 0, 0.3], "rotate": 28}
+   ]
+  }
+ ]
+}

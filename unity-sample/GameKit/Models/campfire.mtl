@@ -1,0 +1,91 @@
+# gamekit3d materials
+newmtl gk_fire_ring_stone
+Kd 0.6706 0.6431 0.5882
+Ka 0 0 0
+Ks 0.025 0.025 0.025
+Ns 14.0
+Pm 0.000
+Pr 0.950
+d 1.0000
+illum 2
+
+newmtl gk_fire_ring_stone_2
+Kd 0.7529 0.7333 0.6941
+Ka 0 0 0
+Ks 0.025 0.025 0.025
+Ns 14.0
+Pm 0.000
+Pr 0.950
+d 1.0000
+illum 2
+
+newmtl gk_fire_log
+Kd 0.4196 0.2902 0.2039
+Ka 0 0 0
+Ks 0.050 0.050 0.050
+Ns 24.0
+Pm 0.000
+Pr 0.900
+d 1.0000
+illum 2
+
+newmtl gk_fire_ember
+Kd 1.0000 0.4784 0.1804
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+Ke 1.0000 0.4784 0.1804
+d 1.0000
+illum 2
+# gamekit: emissive_strength=2.20
+
+newmtl gk_flame_outer
+Kd 1.0000 0.4784 0.1804
+Ka 0 0 0
+Ks 0.325 0.325 0.325
+Ns 134.0
+Pm 0.000
+Pr 0.350
+Ke 1.0000 0.4784 0.1804
+d 1.0000
+illum 2
+# gamekit: emissive_strength=2.60
+
+newmtl gk_flame_mid
+Kd 1.0000 0.8235 0.4784
+Ka 0 0 0
+Ks 0.325 0.325 0.325
+Ns 134.0
+Pm 0.000
+Pr 0.350
+Ke 1.0000 0.8235 0.4784
+d 1.0000
+illum 2
+# gamekit: emissive_strength=3.90
+
+newmtl gk_flame_core
+Kd 0.9647 0.9216 0.8471
+Ka 0 0 0
+Ks 0.325 0.325 0.325
+Ns 134.0
+Pm 0.000
+Pr 0.350
+Ke 0.9647 0.9216 0.8471
+d 1.0000
+illum 2
+# gamekit: emissive_strength=5.20
+
+newmtl gk_fx_halo
+Kd 1.0000 0.4784 0.1804
+Ka 0 0 0
+Ks 0.350 0.350 0.350
+Ns 144.0
+Pm 0.000
+Pr 0.300
+Ke 1.0000 0.4784 0.1804
+d 0.1488
+Tr 0.8512
+illum 0
+# gamekit: fx double_sided emissive_strength=1.80

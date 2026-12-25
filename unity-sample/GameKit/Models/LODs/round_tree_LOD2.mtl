@@ -1,0 +1,20 @@
+# gamekit3d materials
+newmtl gk_tree_trunk
+Kd 0.4784 0.3216 0.1961
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_tree_leaves_4
+Kd 0.3098 0.6588 0.4078
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2

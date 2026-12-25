@@ -1,61 +1,101 @@
 ---
 name: game-assets
-description: Creates polished, original game assets for 2D and 3D games. 2D - puzzle blocks and tiles, collectible icons (coins, gems, stars, hearts), UI kits (buttons with pressed/disabled states, panels, progress bars, toggles, glyph icons), backgrounds, particle/FX sprite sheets, pixel art, app/store icons as PNG/SVG at @1x/@2x/@3x or Android densities with atlases. 3D - low-poly props as glTF (.glb) and OBJ (blocks, coins, gems, crates, barrels, chests, rocks, trees, tiles and custom models from primitives), seamless PBR texture sets (albedo, normal, roughness, AO, height), skyboxes, and 3D models rendered to isometric or 8-direction sprites. One consistent palette and style, ready for Unity, Godot, Unreal, Phaser, three.js, Flutter. Use whenever the user asks for game art, sprites, tiles, icons, UI, 3D models, low-poly props, textures, skyboxes, "oyun asseti", "sprite", "oyun görseli", "3D model", "doku/texture", or art for a mobile, web or 3D game, even if they don't say "asset".
+description: Creates polished, original game assets for 2D and 3D games. 2D - puzzle blocks and tiles, icons (coins, gems, stars, hearts), UI kits (buttons, panels, bars, toggles, glyphs), backgrounds, particle/FX sheets, pixel art, app icons as PNG/SVG at @1x/@2x/@3x or Android densities. 3D - 160 low-poly props in 9 genres (cozy, FPS, RPG, MOBA/battle royale, horror & survival, puzzle, rhythm, party/social deduction, classic) plus 15 primitives and a Kit builder, emissive FX (flames, halos, portals, neon), GLB/OBJ with LODs, 16 PBR textures, 9 skyboxes, sprites, cinematic key art with 14 presets, and a drop-in Unity GameKit folder. Use for game art, sprites, tiles, icons, UI, 3D models, props, textures, skyboxes, key art, "oyun asseti", "sprite", "oyun görseli", "3D model", "doku", or art for a mobile, web or 3D game, even if they don't say "asset".
 ---
 
 # Game Assets
 
-Make game art that looks like it came from one artist: one palette, one light
-direction, one outline rule, sizes that fit the engine. Two bundled
-libraries, Pillow + numpy only:
+Make game art that looks like it came from one artist: one palette, one light direction,
+one outline rule, sizes that fit the engine, and a look that reads as its genre at a
+glance. Two bundled libraries, Pillow + numpy only:
+
 - `gamekit` (2D) draws everything supersampled and anti-aliased.
-- `gamekit3d` (3D) builds low-poly meshes, writes .glb/.obj, generates
-  seamless PBR textures and skyboxes, and renders models to previews/sprites.
-For any 3D request read `references/3d-guide.md` first.
+- `gamekit3d` (3D) builds low-poly meshes, writes optimized `.glb` / `.obj` with LODs,
+  generates seamless PBR textures and skyboxes, renders previews/sprites, renders
+  **cinematic key art**, and writes a self-configuring **Unity `GameKit`** folder.
+
+**Read before working:**
+
+| Task | Read |
+|---|---|
+| Any 3D work | `references/3d-guide.md` + the genre playbook `references/genres/<genre>.md` |
+| 3D project from brief to delivery | `references/design-process.md` |
+| Lighting, key art, FX/emissive models | `references/cinematic.md` |
+| LODs, budgets, draw calls, textures | `references/optimization.md` |
+| Unity output and the importer | `references/unity-guide.md` |
+| What props exist (names, budgets, colliders) | `references/prop-catalog.md`, `python3 scripts/make_3d.py --list [genre]` |
+| 2D style rules / engine import / JSON specs | `references/art-direction.md`, `references/engine-export.md`, `references/spec-format.md` |
 
 ## Ground rules
 
-1. **Original work only.** Never recreate or imitate a specific existing
-   game's characters, logos, mascots, art, UI layout or brand look, even
-   renamed or "inspired by". Generic genre elements (a glossy block, a coin,
-   a heart, a play button) are fine. If the user asks for a copy, offer an
+1. **Original work only.** Never recreate or imitate a specific existing game's
+   characters, logos, mascots, art, UI layout, buildings, weapons or brand look, even
+   renamed or "inspired by". Generic genre elements (a glossy block, a coin, a heart, a
+   cottage, a tower, a gravestone) are fine. If the user asks for a copy, offer an
    original design in the same genre instead.
-2. **One set, one style.** Pick a palette and a style once and use them for
-   every asset in the request (see `references/art-direction.md`).
-3. **Look before you deliver.** Always render a preview and look at it on a
-   dark and a light background, and when possible in a mock scene.
-4. **Run the checker** (`scripts/check_assets.py`) and fix every warning.
+2. **One set, one style.** Pick a palette, a shading style and a light preset once and
+   use them for every asset in the request (`references/art-direction.md`).
+3. **Look before you deliver.** Always render a preview and look at it - 2D on a dark and
+   light background, 3D from several angles plus every key-art frame.
+4. **Run the checker** (`scripts/check_assets.py`) and fix every error and warning.
+5. **Optimize by default.** 3D: LODs on, triangle budgets respected, sensible texture
+   sizes, texture sets that tile. 2D: even sizes, clean @1x/@2x/@3x, power-of-two atlases.
+6. **Genre first (3D).** Start every 3D spec from a genre (`"genre": "cozy"`): it sets the
+   palette and lighting defaults, and the genre playbook tells you which props, camera,
+   effects and budgets fit.
 
 ## Workflow
 
 ### 1. Pin down the brief (ask only what you can't infer)
-- Game genre and target platform (mobile portrait? desktop? pixel art?)
-- 2D or 3D? For 3D: real-time models, textures/skybox, or 3D rendered to sprites?
-- Engine (Unity, Godot, Unreal, Phaser, three.js, Flutter, Android native, web) → export format
-- Mood → palette. Defaults: casual puzzle = `candy`, kids/cozy = `pastel`,
-  arcade = `neon`, RPG/farm = `forest`, retro = `retro8`, water/sky = `ocean`.
-- Base size: logical @1x size of each asset (a 64 px tile, a 220x76 button).
-If the user gave none of this, choose sensible defaults, say which, and go.
+
+- 2D or 3D? Game genre and target platform (mobile portrait? desktop? pixel art? VR?).
+- For 3D: real-time low-poly models, a full starter kit, textures/skybox, key art, or
+  3D rendered to sprites? Which camera does the game use (top-down, first-person,
+  third-person, isometric)?
+- Engine (Unity, Godot, Unreal, Blender, three.js, Roblox, Phaser, Flutter, Android
+  native, web) → export format and whether the Unity `GameKit` folder is wanted.
+- Mood → palette. 2D defaults: casual puzzle = `candy`, kids/cozy = `pastel`, arcade =
+  `neon`, RPG/farm = `forest`, retro = `retro8`, water/sky = `ocean`. 3D defaults: the
+  genre palette (table below).
+- Scope: one prop or a kit (15-25 models is the sweet spot for one run).
+
+If the user gave none of this, choose sensible defaults, say which ones, and go.
 
 ### 2. Plan the set
-Write a short list: asset name, type, colour, size. Use `snake_case` names
-with a prefix per category: `block_`, `icon_`, `btn_`, `panel_`, `bar_`,
-`fx_`, `bg_`, `glyph_`. Read `references/art-direction.md` for sizing,
-contrast and consistency rules.
+
+- **2D:** write a short list: asset name, type, colour, size. `snake_case` names with a
+  category prefix: `block_`, `icon_`, `btn_`, `panel_`, `bar_`, `fx_`, `bg_`, `glyph_`.
+- **3D:** cover the genre's roles, then stop: 1-2 landmarks, 2-4 modular pieces, 3-5
+  interactables, 1-4 pickups, 2-4 obstacles/cover, 2-3 light/FX props, 3-6 small
+  dressing props, a ground texture. Budget triangles, textures (2-5 sets, 512/1024),
+  one skybox, 2-3 art frames. The role table, decision tables and anti-patterns are in
+  `references/design-process.md`; each playbook has a ready brief.
+
+| Genre key | Playbook | Default palette | Cinematic preset | Skybox | Starter spec |
+|---|---|---|---|---|---|
+| `classic` | `references/genres/classic.md` | `candy` | `studio` | `day` | `examples/world3d.json` |
+| `cozy` | `references/genres/cozy.md` | `cozy` | `golden_hour` | `sunset` | `examples/genres/cozy.json` |
+| `fps` | `references/genres/fps.md` | `fps` | `noon_tactical` | `day` | `examples/genres/fps.json` |
+| `rpg` | `references/genres/rpg.md` | `rpg` | `epic` | `dusk` | `examples/genres/rpg.json` |
+| `moba` | `references/genres/moba.md` | `moba` | `moba_arena` | `day` | `examples/genres/moba.json` |
+| `horror` | `references/genres/horror.md` | `horror` | `horror` | `night` | `examples/genres/horror.json` |
+| `puzzle` | `references/genres/puzzle.md` | `puzzle` | `puzzle_clean` | `day` | `examples/genres/puzzle.json` |
+| `rhythm` | `references/genres/rhythm.md` | `rhythm` | `neon` | `night_city` | `examples/genres/rhythm.json` |
+| `party` | `references/genres/party.md` | `party` | `party_bright` | `day` | `examples/genres/party.json` |
 
 ### 3. Generate
-**Fast path - JSON spec** (best for kits). Copy `examples/puzzle_kit.json`,
-edit it, run:
+
+**2D fast path - JSON spec** (best for kits). Copy `examples/puzzle_kit.json`, edit it:
 
 ```bash
 python3 scripts/make_assets.py my_spec.json --out out/my_game
 ```
 
-It writes every asset at each scale (`name.png`, `name@2x.png`, `name@3x.png`),
-an `atlas.png` + `atlas.json`, a `manifest.json` and `_preview.png`. All
-spec options: `references/spec-format.md`.
+It writes every asset at each scale (`name.png`, `name@2x.png`, `name@3x.png`), an
+`atlas.png` + `atlas.json`, a `manifest.json` and `_preview.png`. All options:
+`references/spec-format.md`.
 
-**Flexible path - Python** (custom shapes, compositions, new asset kinds):
+**2D flexible path - Python** (custom shapes, compositions, new asset kinds):
 
 ```python
 import sys; sys.path.insert(0, "<skill_dir>/scripts")
@@ -71,7 +111,6 @@ D.styled(cv, m, pal["purple"], "glossy")
 E.save(cv.finish(), "out/icon_custom.png")
 ```
 
-Key building blocks:
 | Need | Use |
 |---|---|
 | Tile / block | `A.block(size, color, style, shape)` shapes: square, circle, hex, diamond; `A.gem_block` faceted; `glow_color=` for neon |
@@ -86,73 +125,130 @@ Key building blocks:
 | App icon | `A.app_icon_master` then `E.app_icons` |
 | Any shape | masks from `Canvas.rrect/ellipse/polygon/stroke_path` + `shapes.*`, combine with `m_or/m_and/m_sub`, render with `draw.styled` |
 
-Styles for `styled`/`block`: `glossy` (default, candy shine), `jelly`
-(rounder, stronger shine), `flat` (outline + bevel, no shine), `toon`
-(hard two-tone shadow), `soft` (no outline, soft shadow; modern/minimal).
+Styles for `styled`/`block`: `glossy` (default, candy shine), `jelly` (rounder, stronger
+shine), `flat` (outline + bevel, no shine), `toon` (hard two-tone shadow), `soft` (no
+outline, soft shadow).
 
-**Vector path - SVG.** When the user needs SVG (scalable UI, web games),
-write the SVG by hand following `references/svg-guide.md` and rasterise with
+**2D vector path - SVG.** For scalable UI or web games, hand-write the SVG following
+`references/svg-guide.md` and rasterise with
 `python3 scripts/svg_to_png.py file.svg --sizes 64 128 192`.
 
-**3D path** (models, textures, skyboxes, pre-rendered sprites). Copy
-`examples/world3d.json`, edit it, run:
+**3D path - JSON spec** (models, textures, skyboxes, sprites, key art, Unity):
 
 ```bash
-python3 scripts/make_3d.py my_world.json --out out/my_world
+python3 scripts/make_3d.py examples/genres/cozy.json            # complete cozy starter kit
+python3 scripts/make_3d.py my_world.json --out out/my_world      # your spec
+python3 scripts/make_3d.py --list fps                            # props of one genre (no arg = all 160)
+python3 scripts/make_3d.py --presets                             # 14 cinematic presets + aliases
 ```
 
-It writes `models/*.glb` (+ `models/obj/*.obj/.mtl`), `sprites/`,
-`textures/<name>/<name>_{albedo,normal,roughness,ao,height}.png`,
-`skybox/`, `manifest.json` and `_preview.png`. For custom models compose
-primitives (`box`, `cylinder`, `cone`, `icosphere`, `lathe`, `extrude`) in
-Python - see `references/3d-guide.md`. Keep Y up, metres, pivot at the base,
-and render every model with `gamekit3d.render.render()` to look at it.
+Outputs: `models/*.glb`, `models/obj/*.obj/.mtl`, `models/lod/*_LOD1/2.obj` (with
+`"lod": true`), `sprites/`, `textures/<set>/<set>_{albedo,normal,roughness,ao,height
+[,metallic]}.png`, `skybox/<sky>/`, `art/<name>.png` (cinematic key art), `unity/GameKit/`
+(when `"unity"` is present), `manifest.json` and `_preview.png`. Every key is documented in
+`references/spec-format.md` (3D section); starter specs live in `examples/genres/`,
+`examples/world3d.json` and `examples/showcase.json`.
 
-**Unity users:** always add `"unity": {"pixels_per_unit": 100}` to the 3D spec.
-It writes `unity/GameKit/` - a folder the user drags into `Assets/`, where an
-editor script creates pipeline-correct materials (Built-in/URP/HDRP), prefabs
-with colliders, texture/sprite/skybox import settings and a demo scene
-(*Tools > GameKit*). Tell the user exactly that, in one or two steps.
+- **160 catalog props in 9 genres** (`gamekit3d.catalog`): buildings, furniture, weapons,
+  devices, tiles, pickups, nature, decor, emitters. Use them in a spec by name
+  (`{"prop": "well", "at": [3.9, 0, 1.7], "rotate": 22}`) and vary them with keyword
+  arguments (`gravestone(variant="cross")`, `moba_tower(team="red")`,
+  `tetromino(shape="I", color="blue")`, `dead_tree(seed=3)`).
+- **Custom models:** compose primitives (`box`, `cylinder`, `cone`, `lathe`, `extrude`,
+  `icosphere`, `uv_sphere`, `capsule`, `torus`, `tube`, `wedge`, `stairs`, outline helpers)
+  or use `Kit` (`k.box`, `k.cyl`, `k.sphere`, `k.prism`, `k.fx`, `k.merge("name")`).
+  Keep Y up, metres, pivot at the base centre, front +Z; render every model with
+  `gamekit3d.render.render()` and look at it. API and conventions:
+  `references/3d-guide.md`.
+- **FX / cinematic models:** emissive materials (`emissive=`, `emissive_strength`),
+  `add_flame`, `add_halo`, `k.fx` cards for portals/runes/beams/neon. One or two glow
+  colours per prop; see `references/cinematic.md`.
+- **Scenes:** `{"prop": "scene", "name": "farm_corner", "items": [...]}` merges items into
+  one mesh; the same `items` syntax stages `art` entries.
+- **Optimize:** `"lod": true` for kits, `"mode": "palette"` for mobile/spam prop sets
+  (GLB), 512-1024 px textures, budgets in `references/optimization.md`.
+
+**Unity users:** always add `"unity": {"pixels_per_unit": 100, "ground_texture": "...",
+"sky": "..."}` to a 3D spec (an empty `"unity": {}` works too). It writes
+`unity/GameKit/` - a folder the user drags into `Assets/`; an editor script then creates
+Built-in/URP/HDRP materials (lit, HDR emissive, glass, additive FX), prefabs with
+LODGroups, colliders, pickup triggers and flicker lights, texture-set materials, a skybox
+material and a demo scene. Tell the user exactly this in two steps: *drag `GameKit` into
+`Assets/` → prefabs appear in `GameKit/Prefabs`; **Tools > GameKit > Create Demo Scene***
+(re-run with **Tools > GameKit > Setup Assets**). Details: `references/unity-guide.md`.
 
 ### 4. Review
-1. Open `_preview.png` (dark top half, light bottom half) and look at it.
-2. For gameplay sets, compose a mock screen (`examples/demo_scene.py` shows
-   how) and check the pieces read first, the background stays behind, and
-   colours of different pieces are easy to tell apart.
-3. `python3 scripts/check_assets.py out/my_game` - fix clipping, size
-   mismatches, broken or heavy .glb files, non-tiling textures and other
-   warnings, then regenerate.
-4. For 3D: look at the turntable/iso previews from several angles; check
-   scale against a 1 m crate, the pivot on the ground, and the triangle count.
-5. Iterate on anything that looks off: wrong weight of outline, muddy
-   colours, details that vanish at @1x. Small sizes need simpler shapes.
+
+1. Open `_preview.png` and look at it (2D: dark top half, light bottom half; 3D: prop
+   renders plus texture, skybox and art thumbnails).
+2. For gameplay sets, compose a mock screen (`examples/demo_scene.py` shows how) and
+   check the pieces read first, the background stays behind, and colours of different
+   pieces are easy to tell apart.
+3. Run `python3 scripts/check_assets.py out/my_game` and fix clipping, size mismatches,
+   broken or heavy `.glb` files, non-tiling textures, budget overruns and other warnings,
+   then regenerate. Use `--quiet` for a short report.
+4. **3D look checks:** view the contact sheet and every art frame; compare scale against
+   a 1 m crate and a 2 m door; check pivots on the ground, silhouette readability,
+   triangle counts, LOD levels, glow hierarchy and composition (`references/
+   design-process.md` has the full art-director checklist and common fixes).
+5. For 2D, check the @1x version: details that vanish at small sizes should be removed.
+6. Iterate on anything that looks off - wrong outline weight, muddy colours, flat
+   lighting, unreadable silhouettes. Render at low cost (3D: `--only`, `--no-art`,
+   480 x 270 drafts) until it looks right.
 
 ### 5. Export for the engine
-See `references/engine-export.md` for folder layouts and import settings
-(Unity, Godot, Phaser/Pixi, Flutter, Android, iOS). Highlights:
-- `E.scale_set` → @1x/@2x/@3x; `E.android_set` → `drawable-<density>/`
-- `E.save_atlas` → TexturePacker JSON Hash (Phaser, Pixi, Cocos, libGDX)
-- `E.grid_sheet` → equal-cell animation sheets (Unity grid slicing, Godot hframes)
-- `E.app_icons` → Play Store 512, launcher mipmaps, adaptive foreground, iOS sizes
-- `E.save` bleeds edge colours into transparent pixels so filtering shows no dark halos.
+
+`references/engine-export.md` has folder layouts and import settings. Highlights:
+
+- 2D: `E.scale_set` → @1x/@2x/@3x; `E.android_set` → `drawable-<density>/`;
+  `E.save_atlas` → TexturePacker JSON Hash (Phaser, Pixi, Cocos, libGDX);
+  `E.grid_sheet` → equal-cell animation sheets; `E.app_icons` → Play Store 512, launcher
+  mipmaps, adaptive foreground, iOS sizes; `E.save` bleeds edge colours so transparent
+  pixels do not halo.
+- 3D Unity: `unity/GameKit/` drop-in (see above).
+- 3D other engines: `.glb` opens directly in Godot 4, Unreal 5, Blender, three.js,
+  Babylon; OBJ for Roblox/legacy tools. Normal maps are OpenGL (+Y) - generate with
+  `"flip_green": true` for Unreal/DirectX. FX are unlit + alpha-blended in GLB and
+  additive in Unity. `references/engine-export.md` explains LODs, skyboxes and
+  materials per engine.
 
 ### 6. Deliver
-Give the user: the folder (or a zip), the preview image, a one-line list of
-what's inside, the palette name and the style used, and how to import it in
-their engine. Mention anything you approximated.
+
+Give the user: the folder (or a zip), the preview image and key-art frames, a one-line
+list of what is inside (2D: asset count, sizes, atlas; 3D: model count, triangles, LODs,
+texture sets, skybox, sprites, art), the palette name and style/preset used, the exact
+import steps for their engine, and anything you approximated. Mention assumptions
+(e.g. "512 px textures for mobile", "flat-shaded low-poly", "props only - no characters").
 
 ## Files
-- `scripts/gamekit/` - drawing library (`palette`, `draw`, `shapes`, `assets`, `pixel`, `export`)
-- `scripts/make_assets.py` - build a set from a JSON spec
-- `scripts/check_assets.py` - quality checks for a folder of PNGs
+
+- `scripts/gamekit/` - 2D library (`palette`, `draw`, `shapes`, `assets`, `pixel`, `export`)
+- `scripts/make_assets.py` - build a 2D set from a JSON spec
+- `scripts/check_assets.py` - quality checks for 2D and 3D output folders
 - `scripts/svg_to_png.py` - rasterise SVGs
-- `scripts/gamekit3d/` - 3D library (`mesh`, `props`, `export3d`, `render`, `textures`)
-- `scripts/make_3d.py` - build 3D models, sprites, textures, skyboxes from a JSON spec
-- `scripts/gamekit3d/unity.py` + `assets/unity/*.cs` - Unity drop-in folder and auto-setup editor script
-- `references/art-direction.md` - style, colour, size and readability rules
-- `references/engine-export.md` - per-engine export and import guide
-- `references/spec-format.md` - every JSON spec option
+- `scripts/gamekit3d/` - 3D library: `mesh` (primitives, materials, outlines), `props` +
+  `props_<genre>` (160 props, `Kit`, FX helpers), `catalog` (genres, budgets, colliders),
+  `export3d` (GLB/OBJ, LODs, palette mode), `render` (previews, sprites), `textures`
+  (16 PBR sets, 9 skybox presets), `cinematic` (key-art renderer, 14 presets), `unity`
+  (`GameKit` exporter)
+- `scripts/make_3d.py` - build 3D models, sprites, textures, skyboxes, key art and Unity
+  folder from a JSON spec (`--list`, `--presets`, `--only`, `--no-art`, `--no-preview`,
+  `--no-unity`)
+- `assets/unity/*.cs` - Unity importer (`GameKitImporter`), runtime helpers
+  (`GameKitPickup`, `GameKitPulse`); copied into every `GameKit/Editor` + `Runtime`
+- `references/3d-guide.md` - 3D conventions, primitives, `Kit`, API, textures, skyboxes
+- `references/cinematic.md` - key-art renderer, presets, overrides, FX/emissive recipes
+- `references/optimization.md` - budgets, LODs, palette mode, textures, Unity import
+  settings, `check_assets.py` rules
+- `references/unity-guide.md` - drop-in Unity folder, importer behaviour, prefabs,
+  scripts, demo scene, troubleshooting
+- `references/design-process.md` - brief → plan → model → stage → review → deliver loop
+- `references/genres/` - playbooks for the 9 genres + `README.md`
+- `references/prop-catalog.md` - all 160 props with category, budget, collider, tags
+- `references/art-direction.md` - 2D + 3D style, colour, palette, material rules
+- `references/engine-export.md` - per-engine export/import guide (2D + 3D)
+- `references/spec-format.md` - every JSON spec option (`make_assets.py` and `make_3d.py`)
 - `references/svg-guide.md` - how to hand-write good SVG game assets
-- `references/3d-guide.md` - 3D conventions, API, textures, skyboxes, engine import
-- `references/palettes.json` - curated palettes (add your own here)
-- `examples/` - `puzzle_kit.json`, `neon_arcade.json`, `demo_scene.py`, `world3d.json`
+- `references/palettes.json` - 16 curated palettes (add your own here)
+- `examples/` - `puzzle_kit.json`, `neon_arcade.json`, `demo_scene.py`, `world3d.json`,
+  `showcase.json`, `genres/{cozy,fps,rpg,moba,horror,puzzle,rhythm,party}.json`

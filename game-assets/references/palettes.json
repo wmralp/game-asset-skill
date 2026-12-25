@@ -1,23 +1,23 @@
 {
-  "_doc": "Curated palettes. Each colour has a base hex; shades are derived by gamekit.palette (light/dark/outline). 'bg' is a background pair, 'ui' are interface colours, 'ink' is the outline/text colour.",
+  "_doc": "Curated palettes. Each colour has a base hex; shades are derived by gamekit.palette (light/dark/outline). 'bg' is a background pair, 'ui' are interface colours, 'ink' is the outline/text colour. The first eight keys (red..pink) are the classic 2D set; the extra keys (wood, stone, glow, ...) are semantic 3D colours picked up automatically by the genre prop libraries.",
   "candy": {
     "mood": "bright, friendly, casual puzzle (good default for block/match games)",
-    "colors": {"red": "#FF4D5E", "orange": "#FF9A3C", "yellow": "#FFD23F", "green": "#3DD68C", "teal": "#2EC4D6", "blue": "#3D8BFF", "purple": "#9B5CFF", "pink": "#FF6FB5"},
+    "colors": {"red": "#FF4D5E", "orange": "#FF9A3C", "yellow": "#FFD23F", "green": "#3DD68C", "teal": "#2EC4D6", "blue": "#3D8BFF", "purple": "#9B5CFF", "pink": "#FF6FB5", "gold": "#FFD23F", "wood": "#B9824A", "stone": "#8D939E", "glow": "#FFE27A", "leaf": "#4FA868"},
     "bg": ["#2B1E5C", "#16113A"], "ui": {"primary": "#3DD68C", "secondary": "#3D8BFF", "danger": "#FF4D5E", "panel": "#FFF4E6"}, "ink": "#1B1236"
   },
   "pastel": {
     "mood": "soft, calm, cozy; kids or relaxing games",
-    "colors": {"red": "#F7A1A8", "orange": "#F9C59A", "yellow": "#F8E3A1", "green": "#A8E0B5", "teal": "#9FDCDC", "blue": "#A6C4F2", "purple": "#C7B2EF", "pink": "#F5B5D6"},
+    "colors": {"red": "#F7A1A8", "orange": "#F9C59A", "yellow": "#F8E3A1", "green": "#A8E0B5", "teal": "#9FDCDC", "blue": "#A6C4F2", "purple": "#C7B2EF", "pink": "#F5B5D6", "wood": "#C9A27E", "stone": "#C8C3BC", "glow": "#FFE9B0", "leaf": "#9CD3A8"},
     "bg": ["#FDF3EA", "#EADCF5"], "ui": {"primary": "#7CCB9A", "secondary": "#8FB1EB", "danger": "#EE8A93", "panel": "#FFFFFF"}, "ink": "#4A3F5C"
   },
   "neon": {
     "mood": "dark, glowing, arcade / synthwave",
-    "colors": {"red": "#FF2E63", "orange": "#FF8A00", "yellow": "#F9F871", "green": "#39FF88", "teal": "#00F0FF", "blue": "#2D7BFF", "purple": "#B026FF", "pink": "#FF3CF2"},
+    "colors": {"red": "#FF2E63", "orange": "#FF8A00", "yellow": "#F9F871", "green": "#39FF88", "teal": "#00F0FF", "blue": "#2D7BFF", "purple": "#B026FF", "pink": "#FF3CF2", "glow": "#00F0FF", "metal": "#565D7A", "stone": "#2A2440", "wood": "#4A3A5E", "gold": "#F9F871"},
     "bg": ["#0D0221", "#030010"], "ui": {"primary": "#00F0FF", "secondary": "#B026FF", "danger": "#FF2E63", "panel": "#1A0B3B"}, "ink": "#05010F"
   },
   "forest": {
     "mood": "natural, adventure, RPG / farming",
-    "colors": {"red": "#C8553D", "orange": "#E39B3D", "yellow": "#EBCB6B", "green": "#6BA368", "teal": "#4F9D9A", "blue": "#4D7EA8", "purple": "#7D5BA6", "pink": "#D98BA0"},
+    "colors": {"red": "#C8553D", "orange": "#E39B3D", "yellow": "#EBCB6B", "green": "#6BA368", "teal": "#4F9D9A", "blue": "#4D7EA8", "purple": "#7D5BA6", "pink": "#D98BA0", "wood": "#9A6B43", "bark": "#6A4A32", "leaf": "#5F9E5C", "stone": "#8E8B84", "glow": "#FFD36B", "moss": "#7A944E", "soil": "#5A3F2E"},
     "bg": ["#2F4A3A", "#18271F"], "ui": {"primary": "#6BA368", "secondary": "#E39B3D", "danger": "#C8553D", "panel": "#F2E8CF"}, "ink": "#1E1A14"
   },
   "retro8": {
@@ -27,7 +27,57 @@
   },
   "ocean": {
     "mood": "cool, clean, water / sky themes",
-    "colors": {"red": "#FF6B6B", "orange": "#FFA45B", "yellow": "#FFE66D", "green": "#4ECDC4", "teal": "#1FB5C9", "blue": "#2E86DE", "purple": "#6C5CE7", "pink": "#FD79A8"},
+    "colors": {"red": "#FF6B6B", "orange": "#FFA45B", "yellow": "#FFE66D", "green": "#4ECDC4", "teal": "#1FB5C9", "blue": "#2E86DE", "purple": "#6C5CE7", "pink": "#FD79A8", "water": "#2E86DE", "glow": "#BFF3FF", "stone": "#7E8FA3", "wood": "#A67C52"},
     "bg": ["#0B3D6B", "#06223D"], "ui": {"primary": "#4ECDC4", "secondary": "#2E86DE", "danger": "#FF6B6B", "panel": "#F1FAFF"}, "ink": "#082036"
+  },
+  "cozy": {
+    "mood": "warm, soft, hand-painted cottagecore: farming, life sim, cafe and decorating games",
+    "colors": {"red": "#E0786A", "orange": "#F2A65A", "yellow": "#F7D488", "green": "#8BC48A", "teal": "#7CC3B8", "blue": "#86B4D8", "purple": "#B79BD6", "pink": "#F2A7B8", "cream": "#F6EBD8", "wood": "#B9825A", "wood_dark": "#7A5338", "bark": "#6B4A34", "leaf": "#6FAE68", "leaf_dark": "#3F7A52", "grass": "#8CC56E", "stone": "#B8B2A6", "stone_dark": "#837D74", "terracotta": "#D97757", "glow": "#FFD27A", "water": "#6FB7D6", "soil": "#6B4A34", "gold": "#E9B44C", "fabric": "#E8A87C", "glass": "#BFE6F0"},
+    "bg": ["#3A2E4A", "#1E1A2E"], "ui": {"primary": "#8BC48A", "secondary": "#F2A65A", "danger": "#E0786A", "panel": "#FBF3E4"}, "ink": "#2B2233"
+  },
+  "fps": {
+    "mood": "tactical modern / sci-fi shooter: gunmetal, olive and hazard accents on high-contrast glow",
+    "colors": {"red": "#E5484D", "orange": "#F28C28", "yellow": "#F2C230", "green": "#5FA35F", "teal": "#2FB7B0", "blue": "#3C7DD9", "purple": "#7B61FF", "pink": "#E86AA6", "steel": "#A7AFBA", "gunmetal": "#3A404B", "olive": "#5B6B44", "sand": "#C2A878", "concrete": "#9C9C98", "hazard": "#F2C230", "glow": "#FF5A3C", "rust": "#8B4A2B", "dirt": "#6B5A45", "glass": "#9FD8E8", "dark": "#1B1F27", "iron": "#4A505C", "wood": "#8A5F3C"},
+    "bg": ["#232B33", "#10141A"], "ui": {"primary": "#F2C230", "secondary": "#3C7DD9", "danger": "#E5484D", "panel": "#2A3038"}, "ink": "#0D1015"
+  },
+  "rpg": {
+    "mood": "painterly high fantasy: iron, oak, gold and arcane violet under warm torch light",
+    "colors": {"red": "#C8453B", "orange": "#E08A3C", "yellow": "#EBC45A", "green": "#5E9E5A", "teal": "#3FA7A0", "blue": "#3E6FB0", "purple": "#7E55B5", "pink": "#D77FA0", "wood": "#9A6B43", "wood_dark": "#6A4630", "leather": "#7A4B2E", "steel": "#B4BAC4", "iron": "#4E5560", "gold": "#F2C14E", "stone": "#9A9791", "stone_dark": "#66635F", "moss": "#6E8C4A", "ember": "#FF7A2E", "arcane": "#8C5BFF", "parchment": "#EAD9B0", "glow": "#FFD873", "soil": "#5A3F2E", "blood": "#8E1B2A", "glass": "#9FE0F0", "dark": "#221A2E"},
+    "bg": ["#2B2238", "#141020"], "ui": {"primary": "#EBC45A", "secondary": "#3E6FB0", "danger": "#C8453B", "panel": "#F3E7CE"}, "ink": "#1D1726"
+  },
+  "moba": {
+    "mood": "saturated, instantly readable lanes and team colours with arcane gold and crystal glow",
+    "colors": {"red": "#E0473E", "orange": "#F59A3C", "yellow": "#FFD24A", "green": "#5CCB6A", "teal": "#2CCBC4", "blue": "#3F8CFF", "purple": "#9A5CFF", "pink": "#FF6FB5", "grass": "#6DBE5A", "lane": "#CDB98A", "river": "#3BA7D8", "stone": "#A6ADB8", "stone_dark": "#5F6775", "arcane": "#B388FF", "gold": "#FFC94D", "glow": "#7DF9FF", "team_blue": "#3F8CFF", "team_red": "#E0473E", "dirt": "#7C6046", "leaf": "#4F9F5A", "wood": "#8A6A48", "dark": "#1A2233"},
+    "bg": ["#27324A", "#111827"], "ui": {"primary": "#FFC94D", "secondary": "#3F8CFF", "danger": "#E0473E", "panel": "#F5F0E2"}, "ink": "#101522"
+  },
+  "br": {
+    "mood": "battle royale island: dusty military greens and steel with bright loot orange, blue and yellow",
+    "colors": {"red": "#E5573F", "orange": "#FF8A2B", "yellow": "#F5C542", "green": "#7AA35A", "teal": "#3DB8B0", "blue": "#3D7BD9", "purple": "#8A63D2", "pink": "#F078A8", "grass": "#7FA35E", "dirt": "#8A6B4A", "steel": "#A9B0B8", "gunmetal": "#3B4048", "navy": "#2A3A5C", "sand": "#D2B784", "glow": "#FFE066", "blue_team": "#3D7BD9", "wood": "#9C7048", "concrete": "#A3A29C", "hazard": "#F5C542", "leaf": "#5E9552", "iron": "#4C525C"},
+    "bg": ["#2A3542", "#131A22"], "ui": {"primary": "#FF8A2B", "secondary": "#3D7BD9", "danger": "#E5573F", "panel": "#F4EFE4"}, "ink": "#11161C"
+  },
+  "horror": {
+    "mood": "desaturated, sickly and high-contrast: rust, wet stone, bone and a single warm candle glow",
+    "colors": {"red": "#B3343A", "orange": "#D97B3A", "yellow": "#C9B458", "green": "#6E8F5E", "teal": "#3F7F7A", "blue": "#3B5C86", "purple": "#5E4A7A", "pink": "#A8637E", "rust": "#8B4A2B", "rust_dark": "#4E2A1C", "iron": "#3F444D", "stone": "#77797A", "stone_dark": "#44474A", "bone": "#D6CFB8", "blood": "#7D1A25", "fog": "#8FA29C", "sick": "#9DB36A", "wood": "#5A4332", "wood_dark": "#3A2C22", "ember": "#FF6A2B", "glow": "#FFC56B", "dark": "#14161A", "void": "#07080B", "concrete": "#7F8284", "glass": "#5E7F84", "leaf": "#4A5E48"},
+    "bg": ["#1A1F22", "#06080A"], "ui": {"primary": "#9DB36A", "secondary": "#3B5C86", "danger": "#B3343A", "panel": "#D8D2C0"}, "ink": "#0B0D10"
+  },
+  "survival": {
+    "mood": "grounded, weathered outdoor survival: canvas, oak, rope, moss and ember light",
+    "colors": {"red": "#C4553E", "orange": "#DE8B3F", "yellow": "#D9BE6A", "green": "#6F9D58", "teal": "#4F9D9A", "blue": "#4D7EA8", "purple": "#7D5BA6", "pink": "#C98C9A", "wood": "#9A6B43", "wood_dark": "#6A4A32", "bark": "#5E4532", "canvas": "#CDB88E", "leaf": "#5F9455", "rope": "#C2A36B", "iron": "#565B63", "steel": "#9AA1AA", "stone": "#8C8A84", "stone_dark": "#5E5C58", "ember": "#FF8A3C", "water": "#4C9BC4", "dirt": "#6F553C", "moss": "#7A9450", "glow": "#FFC46B", "sand": "#D2B784", "dark": "#1B1E1C"},
+    "bg": ["#2C3A33", "#131C18"], "ui": {"primary": "#D9BE6A", "secondary": "#4F9D9A", "danger": "#C4553E", "panel": "#EFE5D0"}, "ink": "#161B17"
+  },
+  "puzzle": {
+    "mood": "clean glossy puzzle toy box: bright saturated pieces, ice blue, violet arcane and cyan glow",
+    "colors": {"red": "#FF4D5E", "orange": "#FF9A3C", "yellow": "#FFD23F", "green": "#3DD68C", "teal": "#2EC4D6", "blue": "#3D8BFF", "purple": "#9B5CFF", "pink": "#FF6FB5", "ice": "#A9E4FF", "stone": "#8D939E", "arcane": "#7C5CFF", "gold": "#FFD23F", "glow": "#7DF9FF", "metal": "#AEB6C2", "hazard": "#FF9A3C", "wood": "#B9824A", "leaf": "#4FA868", "dark": "#1A1236", "glass": "#C8F2FF"},
+    "bg": ["#2B1E5C", "#16113A"], "ui": {"primary": "#3DD68C", "secondary": "#3D8BFF", "danger": "#FF4D5E", "panel": "#FFF4E6"}, "ink": "#1B1236"
+  },
+  "rhythm": {
+    "mood": "neon night club and rhythm arcade: blacklight violet, hot pink and electric cyan",
+    "colors": {"red": "#FF3B5C", "orange": "#FF8A3C", "yellow": "#FFE45C", "green": "#3CFF9E", "teal": "#2EF2E2", "blue": "#3D8BFF", "purple": "#B04CFF", "pink": "#FF3CF2", "neon_pink": "#FF3CF2", "neon_cyan": "#2EF2E2", "neon_purple": "#B04CFF", "gold": "#FFD23F", "stage": "#2A2140", "dark": "#0D0820", "void": "#05030F", "steel": "#A7AFBA", "glow": "#FFE45C", "iron": "#4A4560", "wood": "#3A2F52", "glass": "#C8F2FF"},
+    "bg": ["#150B33", "#05020F"], "ui": {"primary": "#2EF2E2", "secondary": "#FF3CF2", "danger": "#FF3B5C", "panel": "#221540"}, "ink": "#070312"
+  },
+  "party": {
+    "mood": "playful party and social deduction: candy brights with cream, gold and balloon colours",
+    "colors": {"red": "#FF5A6E", "orange": "#FF9F43", "yellow": "#FFD93D", "green": "#4CD97B", "teal": "#2ED3C6", "blue": "#4D9BFF", "purple": "#A66BFF", "pink": "#FF6FCF", "cream": "#FFF3E0", "gold": "#FFD93D", "balloon_red": "#FF5A6E", "balloon_blue": "#4D9BFF", "balloon_yellow": "#FFD93D", "wood": "#C08A5A", "confetti": "#FF6FCF", "stage": "#3B2A66", "stone": "#B9B3C9", "metal": "#A7AFBA", "glow": "#FFE45C", "leaf": "#58C98A", "dark": "#241A3D"},
+    "bg": ["#3A2B6B", "#1A1238"], "ui": {"primary": "#FFD93D", "secondary": "#4D9BFF", "danger": "#FF5A6E", "panel": "#FFF6EA"}, "ink": "#241A3D"
   }
 }

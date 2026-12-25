@@ -1,0 +1,112 @@
+# gamekit3d materials
+newmtl gk_foundation
+Kd 0.7216 0.6980 0.6510
+Ka 0 0 0
+Ks 0.050 0.050 0.050
+Ns 24.0
+Pm 0.000
+Pr 0.900
+d 1.0000
+illum 2
+
+newmtl gk_log_wall
+Kd 0.7255 0.5098 0.3490
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_log_wall_2
+Kd 0.7451 0.5490 0.4039
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_cabin_core
+Kd 0.6863 0.4510 0.2784
+Ka 0 0 0
+Ks 0.075 0.075 0.075
+Ns 34.0
+Pm 0.000
+Pr 0.850
+d 1.0000
+illum 2
+
+newmtl gk_gable
+Kd 0.7020 0.4627 0.2863
+Ka 0 0 0
+Ks 0.075 0.075 0.075
+Ns 34.0
+Pm 0.000
+Pr 0.850
+d 1.0000
+illum 2
+
+newmtl gk_roof_2
+Kd 0.4784 0.3255 0.2196
+Ka 0 0 0
+Ks 0.075 0.075 0.075
+Ns 34.0
+Pm 0.000
+Pr 0.850
+d 1.0000
+illum 2
+
+newmtl gk_porch_deck
+Kd 0.7216 0.6980 0.6510
+Ka 0 0 0
+Ks 0.050 0.050 0.050
+Ns 24.0
+Pm 0.000
+Pr 0.900
+d 1.0000
+illum 2
+
+newmtl gk_porch_roof
+Kd 0.4784 0.3255 0.2196
+Ka 0 0 0
+Ks 0.075 0.075 0.075
+Ns 34.0
+Pm 0.000
+Pr 0.850
+d 1.0000
+illum 2
+
+newmtl gk_door_2
+Kd 0.4314 0.2902 0.1922
+Ka 0 0 0
+Ks 0.200 0.200 0.200
+Ns 84.0
+Pm 0.000
+Pr 0.600
+d 1.0000
+illum 2
+
+newmtl gk_window_frame
+Kd 0.4784 0.3255 0.2196
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_window_glass
+Kd 1.0000 0.8235 0.4784
+Ka 0 0 0
+Ks 0.400 0.400 0.400
+Ns 164.0
+Pm 0.000
+Pr 0.200
+Ke 1.0000 0.8235 0.4784
+d 1.0000
+illum 2
+# gamekit: emissive_strength=2.20

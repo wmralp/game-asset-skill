@@ -1,38 +1,63 @@
 // GameKit Unity importer (Editor only).
 // Drop the whole "GameKit" folder anywhere under Assets/. On import this script:
-//   * sets texture import types (normal maps, linear masks, sprites, sprite sheets),
-//   * creates one Material per GameKit material with the right shader for the active
-//     render pipeline (Built-in Standard, URP Lit or HDRP Lit),
-//   * remaps every model's materials to them,
-//   * builds ready prefabs (with colliders) in GameKit/Prefabs,
-//   * creates texture-set materials and a skybox material.
+//   * sets texture import types (normal maps, linear masks, sprites, sprite sheets, skyboxes),
+//   * sets model import settings (metres, imported normals, generated tangents, lightmap UVs,
+//     mesh optimization, no animation/cameras/lights),
+//   * creates one Material per GameKit material with the right shader for the active render
+//     pipeline: Built-in Standard, URP Lit or HDRP Lit, plus additive unlit FX materials and
+//     alpha-blended glass, with HDR emission (KHR emissive strength baked in),
+//   * remaps every model (and every LOD mesh) to those materials,
+//   * builds ready prefabs in GameKit/Prefabs: root object, LOD0 + LOD1 + LOD2 children wired
+//     into a LODGroup, box / capsule / convex-hull collider, pickup trigger + spin/bob script, and a child point
+//     light + flicker script for light-emitting props,
+//   * creates texture-set materials (albedo + normal + AO) and skybox materials.
 // Re-run any time from the menu: Tools > GameKit > Setup Assets.
 #if UNITY_EDITOR
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEditor.SceneManagement;
 
 namespace GameKit.Editor
 {
-    [System.Serializable] public class GKMaterial { public string name; public string color; public float metallic; public float roughness = 0.8f; public string emissive; }
-    [System.Serializable] public class GKModel { public string name; public string file; public string collider = "box"; public bool trigger; public bool spin; public string[] materials; }
-    [System.Serializable] public class GKTexture { public string name; public string folder; }
-    [System.Serializable] public class GKSprite { public string name; public string file; public int frame_w; public int frame_h; public int count; }
-    [System.Serializable] public class GKSky { public string name; public string file; }
-    [System.Serializable] public class GKManifest
+    [Serializable]
+    public class GKMaterial
     {
-        public string palette; public float pixels_per_unit = 100f;
-        public GKMaterial[] materials; public GKModel[] models; public GKTexture[] textures; public GKSprite[] sprites; public GKSky[] skyboxes;
+        public string name; public string color; public float metallic; public float roughness = 0.8f;
+        public string emissive; public float emissive_strength = 1f; public float alpha = 1f;
+        public bool unlit; public bool double_sided; public string kind;   // lit | emissive | glass | fx
+    }
+    [Serializable] public class GKLod { public string file; public float ratio; public int triangles; }
+    [Serializable] public class GKLight { public string color; public float intensity = 1.2f; public float range = 5f; public bool flicker; }
+    [Serializable]
+    public class GKModel
+    {
+        public string name; public string file; public string collider = "box"; public bool trigger; public bool spin;
+        public string category; public int triangles; public float height_m; public string[] materials;
+        public GKLod[] lods; public GKLight light; public string glb;
+    }
+    [Serializable] public class GKTexture { public string name; public string folder; }
+    [Serializable] public class GKSprite { public string name; public string file; public int frame_w; public int frame_h; public int count; }
+    [Serializable] public class GKSky { public string name; public string file; }
+    [Serializable] public class GKDemo { public string ground_texture; public string sky; }
+    [Serializable] public class GKStats { public int models; public int triangles; public int lods; public int materials; public int textures; public int skyboxes; }
+    [Serializable]
+    public class GKManifest
+    {
+        public string generator; public string title; public string genre; public string palette; public float pixels_per_unit = 100f;
+        public GKMaterial[] materials; public GKModel[] models; public GKTexture[] textures; public GKSprite[] sprites;
+        public GKSky[] skyboxes; public GKDemo demo; public GKStats stats;
     }
 
     public class GameKitImporter : AssetPostprocessor
     {
         const string ManifestName = "gamekit_unity.json";
 
+        // ------------------------------------------------------------- paths
         static string Root(string assetPath)
         {
             string p = assetPath.Replace('\\', '/');
@@ -59,10 +84,13 @@ namespace GameKit.Editor
             if (rel.StartsWith("/Textures/"))
             {
                 ti.textureType = file.EndsWith("_normal") ? TextureImporterType.NormalMap : TextureImporterType.Default;
-                bool linear = file.EndsWith("_roughness") || file.EndsWith("_ao") || file.EndsWith("_height") || file.EndsWith("_metallic");
-                if (linear) ti.sRGBTexture = false;
+                bool linear = file.EndsWith("_roughness") || file.EndsWith("_ao") || file.EndsWith("_height") || file.EndsWith("_metallic")
+                              || file.EndsWith("_smoothness") || file.EndsWith("_mask") || file.EndsWith("_emission");
+                ti.sRGBTexture = !linear && !file.EndsWith("_normal");
                 ti.wrapMode = TextureWrapMode.Repeat;
                 ti.mipmapEnabled = true;
+                ti.anisoLevel = 4;
+                if (ti.maxTextureSize < 2048) ti.maxTextureSize = 2048;
             }
             else if (rel.StartsWith("/Sprites/"))
             {
@@ -101,17 +129,24 @@ namespace GameKit.Editor
             else if (rel.StartsWith("/Skybox/"))
             {
                 ti.textureType = TextureImporterType.Default;
+                ti.sRGBTexture = true;
                 ti.wrapModeU = TextureWrapMode.Repeat;
                 ti.wrapModeV = TextureWrapMode.Clamp;
                 ti.mipmapEnabled = false;
                 ti.maxTextureSize = 4096;
+                ti.anisoLevel = 0;
+                TrySet(ti, "npotScale", 0);   // TextureImporterNPOTScale.None
             }
         }
 
         // ------------------------------------------------------------ models
+        static bool readableModels;
+
         void OnPreprocessModel()
         {
-            if (Root(assetPath) == null) return;
+            string root = Root(assetPath);
+            if (root == null) return;
+            string rel = assetPath.Substring(root.Length).Replace('\\', '/');
             var mi = (ModelImporter)assetImporter;
             mi.globalScale = 1f;
             mi.useFileScale = true;
@@ -120,8 +155,16 @@ namespace GameKit.Editor
             mi.importAnimation = false;
             mi.animationType = ModelImporterAnimationType.None;
             mi.importNormals = ModelImporterNormals.Import;
-            mi.isReadable = false;
+            mi.importTangents = ModelImporterTangents.CalculateMikk;
+            // convex MeshColliders (collider = mesh / hull) need CPU-readable meshes
+            mi.isReadable = readableModels && rel.StartsWith("/Models/");
+            mi.autoGenerateColliders = false;
             mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+            TrySet(mi, "generateSecondaryUV", true);      // lightmap UVs for static sets
+            TrySet(mi, "optimizeMeshPolygons", true);     // reorder triangles for GPU cache
+            TrySet(mi, "optimizeMeshVertices", true);
+            TrySet(mi, "weldVertices", true);
+            TrySet(mi, "meshCompression", 1);             // ModelImporterMeshCompression.Medium
         }
 
         static bool pending;
@@ -171,6 +214,18 @@ namespace GameKit.Editor
             return s != null ? s : Shader.Find("Standard");
         }
 
+        static Shader FxShader(Pipeline p)
+        {
+            Shader s = null;
+            if (p == Pipeline.URP) s = Shader.Find("Universal Render Pipeline/Unlit");
+            if (p == Pipeline.HDRP) s = Shader.Find("HDRP/Unlit");
+            if (p == Pipeline.BuiltIn) s = Shader.Find("Legacy Shaders/Particles/Additive");
+            if (s == null) s = Shader.Find("Sprites/Default");
+            if (s == null) s = Shader.Find("Unlit/Transparent");
+            return s;
+        }
+
+        // ------------------------------------------------- material helpers
         static Color Hex(string hex)
         {
             Color c;
@@ -178,10 +233,30 @@ namespace GameKit.Editor
             return Color.white;
         }
 
+        // Reflection keeps this script compiling on older Unity versions where a property
+        // (or an enum type) does not exist yet.
+        static bool TrySet(object o, string prop, object val)
+        {
+            var p = o.GetType().GetProperty(prop);
+            if (p == null || !p.CanWrite) return false;
+            try
+            {
+                if (val is int && p.PropertyType.IsEnum) val = Enum.ToObject(p.PropertyType, val);
+                else if (val is int && p.PropertyType == typeof(float)) val = (float)(int)val;
+                else if (val is bool && p.PropertyType == typeof(bool)) { }
+                else if (!p.PropertyType.IsInstanceOfType(val)) return false;
+                p.SetValue(o, val, null);
+                return true;
+            }
+            catch { return false; }
+        }
+
         static void SetColor(Material m, Color c)
         {
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
             if (m.HasProperty("_Color")) m.SetColor("_Color", c);
+            if (m.HasProperty("_UnlitColor")) m.SetColor("_UnlitColor", c);
+            if (m.HasProperty("_TintColor")) m.SetColor("_TintColor", c);
         }
 
         static void SetSurface(Material m, float metallic, float roughness)
@@ -196,6 +271,136 @@ namespace GameKit.Editor
         {
             if (t == null) return;
             foreach (var p in props) if (m.HasProperty(p)) m.SetTexture(p, t);
+        }
+
+        static void SetCull(Material m, bool doubleSided)
+        {
+            if (m.HasProperty("_Cull")) m.SetFloat("_Cull", doubleSided ? 0f : 2f);
+            if (m.HasProperty("_DoubleSidedEnable")) m.SetFloat("_DoubleSidedEnable", doubleSided ? 1f : 0f);
+            m.doubleSidedGI = doubleSided;
+        }
+
+        static void SetOpaque(Material mat, Pipeline pipe, bool doubleSided)
+        {
+            mat.SetOverrideTag("RenderType", "Opaque");
+            mat.renderQueue = -1;
+            if (mat.HasProperty("_Mode"))
+            {
+                mat.SetFloat("_Mode", 0f);
+                if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.One);
+                if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)BlendMode.Zero);
+                mat.DisableKeyword("_ALPHATEST_ON"); mat.DisableKeyword("_ALPHABLEND_ON"); mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            }
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 0f);
+            if (mat.HasProperty("_SurfaceType")) mat.SetFloat("_SurfaceType", 0f);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 1f);
+            mat.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            SetCull(mat, doubleSided);
+        }
+
+        static void SetTransparent(Material mat, Pipeline pipe, bool doubleSided)
+        {
+            mat.SetOverrideTag("RenderType", "Transparent");
+            if (mat.HasProperty("_Mode"))            // Built-in Standard, Fade mode
+            {
+                mat.SetFloat("_Mode", 2f);
+                if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                mat.EnableKeyword("_ALPHABLEND_ON");
+                mat.DisableKeyword("_ALPHATEST_ON"); mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            }
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);       // URP Lit
+            if (pipe == Pipeline.URP)
+            {
+                if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+                if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                if (mat.HasProperty("_SrcBlendAlpha")) mat.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+                if (mat.HasProperty("_DstBlendAlpha")) mat.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            }
+            if (pipe == Pipeline.HDRP)
+            {
+                if (mat.HasProperty("_SurfaceType")) mat.SetFloat("_SurfaceType", 1f);
+                if (mat.HasProperty("_BlendMode")) mat.SetFloat("_BlendMode", 0f);
+                if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            }
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            SetCull(mat, doubleSided);
+            mat.renderQueue = (int)RenderQueue.Transparent;
+        }
+
+        static void SetEmission(Material mat, Pipeline pipe, Color em)
+        {
+            if (mat.HasProperty("_EmissionColor"))
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", em);
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            }
+            if (mat.HasProperty("_EmissiveColor")) mat.SetColor("_EmissiveColor", em);   // HDRP Lit
+        }
+
+        static void ClearEmission(Material mat)
+        {
+            if (mat.HasProperty("_EmissionColor"))
+            {
+                mat.SetColor("_EmissionColor", Color.black);
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+            }
+            mat.DisableKeyword("_EMISSION");
+        }
+
+        // Additive unlit FX (flames, halos, portals, neon tubes): HDR colour, SrcAlpha One, no depth write.
+        static void SetupFxMaterial(Material mat, Pipeline pipe, Color col, float strength, bool doubleSided)
+        {
+            Color hdr = col * Mathf.Max(1f, strength) * 0.8f;
+            hdr.a = col.a;
+            mat.SetOverrideTag("RenderType", "Transparent");
+            if (mat.HasProperty("_TintColor")) mat.SetColor("_TintColor", hdr);
+            if (mat.HasProperty("_UnlitColor")) mat.SetColor("_UnlitColor", hdr);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", hdr);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", hdr);
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+            if (pipe == Pipeline.URP)
+            {
+                if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 2f);   // Additive
+                if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)BlendMode.One);
+                if (mat.HasProperty("_SrcBlendAlpha")) mat.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+                if (mat.HasProperty("_DstBlendAlpha")) mat.SetFloat("_DstBlendAlpha", (float)BlendMode.One);
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.DisableKeyword("_ALPHATEST_ON");
+            }
+            if (pipe == Pipeline.HDRP)
+            {
+                if (mat.HasProperty("_SurfaceType")) mat.SetFloat("_SurfaceType", 1f);
+                if (mat.HasProperty("_BlendMode")) mat.SetFloat("_BlendMode", 1f);   // Additive
+                if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)BlendMode.One);
+                if (mat.HasProperty("_EmissiveColor")) mat.SetColor("_EmissiveColor", hdr);
+            }
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            SetCull(mat, true);
+            mat.renderQueue = (int)RenderQueue.Transparent + 10;
+        }
+
+        static void ConfigureMaterial(Material mat, Pipeline pipe, GKMaterial gm, string kind, float alpha, float estr)
+        {
+            Color col = Hex(gm.color);
+            col.a = alpha;
+            if (kind == "fx")
+            {
+                SetupFxMaterial(mat, pipe, col, estr, true);
+                return;
+            }
+            SetColor(mat, col);
+            SetSurface(mat, gm.metallic, gm.roughness);
+            if (kind == "glass") SetTransparent(mat, pipe, gm.double_sided);
+            else SetOpaque(mat, pipe, gm.double_sided);
+            if (!string.IsNullOrEmpty(gm.emissive)) SetEmission(mat, pipe, Hex(gm.emissive) * Mathf.Max(1f, estr));
+            else ClearEmission(mat);
         }
 
         static Material GetOrCreate(string path, Shader shader)
@@ -215,31 +420,54 @@ namespace GameKit.Editor
             if (!AssetDatabase.IsValidFolder(parent + "/" + child)) AssetDatabase.CreateFolder(parent, child);
         }
 
+        static bool RemapModel(string path, Dictionary<string, Material> mats)
+        {
+            var mi = AssetImporter.GetAtPath(path) as ModelImporter;
+            if (mi == null) return false;
+            bool changed = false;
+            foreach (var sub in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Material>())
+            {
+                Material target;
+                if (mats.TryGetValue(sub.name, out target))
+                {
+                    mi.AddRemap(new AssetImporter.SourceAssetIdentifier(sub), target);
+                    changed = true;
+                }
+            }
+            if (changed) mi.SaveAndReimport();
+            return true;
+        }
+
         public static void Setup(string root)
         {
             var man = LoadManifest(root);
             if (man == null) return;
+            readableModels = man.models != null && man.models.Any(x => x.collider == "mesh" || x.collider == "hull");
             var pipe = CurrentPipeline();
             var lit = LitShader(pipe);
             if (lit == null) { Debug.LogError("GameKit: no lit shader found for " + pipe); return; }
             EnsureFolder(root, "Materials");
             EnsureFolder(root, "Prefabs");
 
-            // 1. palette materials
+            // 1. palette / prop materials (lit, emissive, glass, additive FX)
             var mats = new Dictionary<string, Material>();
             if (man.materials != null)
             {
                 foreach (var gm in man.materials)
                 {
-                    var mat = GetOrCreate(root + "/Materials/" + gm.name + ".mat", lit);
-                    SetColor(mat, Hex(gm.color));
-                    SetSurface(mat, gm.metallic, gm.roughness);
-                    if (!string.IsNullOrEmpty(gm.emissive) && mat.HasProperty("_EmissionColor"))
+                    float alpha = gm.alpha <= 0f ? 1f : Mathf.Clamp01(gm.alpha);
+                    float estr = gm.emissive_strength <= 0f ? 1f : gm.emissive_strength;
+                    string kind = gm.kind;
+                    if (string.IsNullOrEmpty(kind))
+                        kind = gm.unlit ? "fx" : (alpha < 0.999f ? "glass" : (!string.IsNullOrEmpty(gm.emissive) ? "emissive" : "lit"));
+                    Shader sh = lit;
+                    if (kind == "fx")
                     {
-                        mat.EnableKeyword("_EMISSION");
-                        mat.SetColor("_EmissionColor", Hex(gm.emissive));
-                        mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                        var fx = FxShader(pipe);
+                        if (fx != null) sh = fx;
                     }
+                    var mat = GetOrCreate(root + "/Materials/" + gm.name + ".mat", sh);
+                    ConfigureMaterial(mat, pipe, gm, kind, alpha, estr);
                     EditorUtility.SetDirty(mat);
                     mats[gm.name] = mat;
                 }
@@ -259,6 +487,8 @@ namespace GameKit.Editor
                     SetTex(mat, AssetDatabase.LoadAssetAtPath<Texture2D>(f + "_ao.png"), "_OcclusionMap");
                     SetColor(mat, Color.white);
                     SetSurface(mat, 0f, 0.8f);
+                    SetOpaque(mat, pipe, false);
+                    ClearEmission(mat);
                     EditorUtility.SetDirty(mat);
                 }
             }
@@ -273,102 +503,117 @@ namespace GameKit.Editor
                     if (sky == null || tex == null) continue;
                     var mat = GetOrCreate(root + "/Materials/" + s.name + "_skybox.mat", sky);
                     mat.SetTexture("_MainTex", tex);
+                    mat.SetFloat("_Mapping", 1f);          // latitude-longitude
+                    mat.SetFloat("_ImageType", 0f);
+                    mat.SetFloat("_Exposure", 1.15f);
                     EditorUtility.SetDirty(mat);
                 }
             }
             AssetDatabase.SaveAssets();
 
-            // 4. models: remap embedded materials to ours, then build prefabs
+            // 4. models: remap embedded materials (base + LOD files) to ours, then build prefabs
             if (man.models != null)
             {
                 foreach (var m in man.models)
                 {
                     string path = root + "/" + m.file;
-                    var mi = AssetImporter.GetAtPath(path) as ModelImporter;
-                    if (mi == null) { Debug.LogWarning("GameKit: model not found " + path); continue; }
-                    bool changed = false;
-                    foreach (var sub in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Material>())
-                    {
-                        Material target;
-                        if (mats.TryGetValue(sub.name, out target))
-                        {
-                            mi.AddRemap(new AssetImporter.SourceAssetIdentifier(sub), target);
-                            changed = true;
-                        }
-                    }
-                    if (changed) mi.SaveAndReimport();
-
-                    var model = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-                    if (model == null) continue;
-                    var go = (GameObject)PrefabUtility.InstantiatePrefab(model);
-                    go.name = m.name;
-                    AddCollider(go, m);
-                    if (m.spin && go.GetComponent<GameKit.GameKitPickup>() == null) go.AddComponent<GameKit.GameKitPickup>();
-                    PrefabUtility.SaveAsPrefabAsset(go, root + "/Prefabs/" + m.name + ".prefab");
-                    Object.DestroyImmediate(go);
+                    if (!RemapModel(path, mats)) { Debug.LogWarning("GameKit: model not found " + path); continue; }
+                    if (m.lods != null) foreach (var l in m.lods) RemapModel(root + "/" + l.file, mats);
                 }
+                AssetDatabase.SaveAssets();
+                foreach (var m in man.models) BuildPrefab(root, m);
             }
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("GameKit: set up " + (man.models != null ? man.models.Length : 0) + " models for the " + pipe + " pipeline in " + root);
         }
 
-        [MenuItem("Tools/GameKit/Create Demo Scene")]
-        public static void CreateDemoScene()
+        // ----------------------------------------------------------- prefabs
+        static void BuildPrefab(string root, GKModel m)
         {
-            string[] guids = AssetDatabase.FindAssets("gamekit_unity");
-            string root = null;
-            foreach (var g in guids)
+            var baseModel = AssetDatabase.LoadAssetAtPath<GameObject>(root + "/" + m.file);
+            if (baseModel == null) return;
+            var rootGo = new GameObject(m.name);
+            var baseInst = (GameObject)PrefabUtility.InstantiatePrefab(baseModel);
+            baseInst.name = "LOD0";
+            baseInst.transform.SetParent(rootGo.transform, false);
+
+            // collider first: it is computed from the base mesh renderers only
+            AddCollider(rootGo, m, baseInst);
+
+            // point light + flicker for lamps, torches, campfires, neon...
+            if (m.light != null && m.light.intensity > 0f)
             {
-                string p = AssetDatabase.GUIDToAssetPath(g);
-                if (p.EndsWith(ManifestName)) { root = Path.GetDirectoryName(p).Replace('\\', '/'); break; }
+                Bounds b = BoundsOf(baseInst);
+                var lgo = new GameObject("Light");
+                lgo.transform.SetParent(rootGo.transform, false);
+                lgo.transform.localPosition = b.center + Vector3.up * (b.extents.y * 0.15f);
+                var pl = lgo.AddComponent<Light>();
+                pl.type = LightType.Point;
+                pl.color = Hex(string.IsNullOrEmpty(m.light.color) ? "#ffb464" : m.light.color);
+                pl.intensity = m.light.intensity * 1.6f;
+                pl.range = Mathf.Max(2f, m.light.range);
+                pl.shadows = LightShadows.None;
             }
-            if (root == null) { Debug.LogWarning("GameKit: no " + ManifestName + " found."); return; }
-            var man = LoadManifest(root);
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-            int i = 0, cols = 6;
-            if (man != null && man.models != null)
+            // Flicker lives on the prefab root so it pulses both the emissive materials of the
+            // model and the child light together.
+            if (m.light != null && (m.light.flicker || m.light.intensity > 0f) && rootGo.GetComponent<GameKit.GameKitPulse>() == null)
             {
-                foreach (var m in man.models)
+                var pulse = rootGo.AddComponent<GameKit.GameKitPulse>();
+                if (!m.light.flicker) pulse.emissionAmount = 0.12f;
+            }
+            if (m.spin && rootGo.GetComponent<GameKit.GameKitPickup>() == null) rootGo.AddComponent<GameKit.GameKitPickup>();
+
+            // LOD chain -> LODGroup (LOD0 is the full model, then LOD1, LOD2...)
+            var lodObjs = new List<GameObject>();
+            if (m.lods != null)
+            {
+                foreach (var l in m.lods)
                 {
-                    var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(root + "/Prefabs/" + m.name + ".prefab");
-                    if (prefab == null) continue;
-                    var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-                    go.transform.position = new Vector3((i % cols) * 3f, 0f, (i / cols) * 3f);
-                    i++;
+                    var lm = AssetDatabase.LoadAssetAtPath<GameObject>(root + "/" + l.file);
+                    if (lm == null) continue;
+                    var li = (GameObject)PrefabUtility.InstantiatePrefab(lm);
+                    li.name = "LOD" + (lodObjs.Count + 1);
+                    li.transform.SetParent(rootGo.transform, false);
+                    lodObjs.Add(li);
                 }
             }
-            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.name = "Ground";
-            ground.transform.position = new Vector3((cols - 1) * 1.5f, -0.01f, 3f);
-            ground.transform.localScale = new Vector3(3f, 1f, 2f);
-            var groundMat = AssetDatabase.LoadAssetAtPath<Material>(root + "/Materials/grass_mat.mat");
-            if (groundMat != null) ground.GetComponent<MeshRenderer>().sharedMaterial = groundMat;
-            if (man != null && man.skyboxes != null && man.skyboxes.Length > 0)
+            if (lodObjs.Count > 0)
             {
-                var sky = AssetDatabase.LoadAssetAtPath<Material>(root + "/Materials/" + man.skyboxes[0].name + "_skybox.mat");
-                if (sky != null) RenderSettings.skybox = sky;
+                int n = lodObjs.Count + 1;
+                var arr = new LOD[n];
+                for (int i = 0; i < n; i++)
+                {
+                    GameObject g = i == 0 ? baseInst : lodObjs[i - 1];
+                    float h = Mathf.Lerp(0.55f, 0.04f, i / (float)(n - 1));
+                    arr[i] = new LOD(h, g.GetComponentsInChildren<Renderer>(true));
+                }
+                var lg = rootGo.AddComponent<LODGroup>();
+                lg.SetLODs(arr);
+                lg.RecalculateBounds();
             }
-            var cam = Camera.main;
-            if (cam != null)
-            {
-                cam.transform.position = new Vector3((cols - 1) * 1.5f, 6f, -8f);
-                cam.transform.LookAt(new Vector3((cols - 1) * 1.5f, 0f, 3f));
-            }
-            EditorSceneManager.SaveScene(scene, root + "/GameKit_Demo.unity");
-            Debug.Log("GameKit: demo scene saved to " + root + "/GameKit_Demo.unity");
+            PrefabUtility.SaveAsPrefabAsset(rootGo, root + "/Prefabs/" + m.name + ".prefab");
+            UnityEngine.Object.DestroyImmediate(rootGo);
         }
 
-        static void AddCollider(GameObject go, GKModel m)
+        static Bounds BoundsOf(GameObject go)
         {
-            if (m.collider == "none") return;
-            var renderers = go.GetComponentsInChildren<MeshRenderer>();
-            if (renderers.Length == 0) return;
-            if (m.collider == "mesh")
+            var renderers = go.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return new Bounds(go.transform.position, Vector3.zero);
+            Bounds b = renderers[0].bounds;
+            foreach (var r in renderers) b.Encapsulate(r.bounds);
+            return b;
+        }
+
+        static void AddCollider(GameObject rootGo, GKModel m, GameObject baseInst)
+        {
+            if (string.IsNullOrEmpty(m.collider) || m.collider == "none") return;
+            if (m.collider == "mesh" || m.collider == "hull")
             {
-                foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+                // convex hull per base mesh part: good for rocks, gems, fountains, vehicles and pickups
+                foreach (var mf in baseInst.GetComponentsInChildren<MeshFilter>())
                 {
+                    if (mf.sharedMesh == null) continue;
                     var mc = mf.gameObject.AddComponent<MeshCollider>();
                     mc.sharedMesh = mf.sharedMesh;
                     mc.convex = true;
@@ -376,12 +621,131 @@ namespace GameKit.Editor
                 }
                 return;
             }
+            var renderers = baseInst.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return;
             Bounds b = renderers[0].bounds;
             foreach (var r in renderers) b.Encapsulate(r.bounds);
-            var bc = go.AddComponent<BoxCollider>();
-            bc.center = go.transform.InverseTransformPoint(b.center);
+            if (m.collider == "cyl" || m.collider == "capsule")
+            {
+                // upright capsule from the footprint radius: poles, trees, barrels, torches
+                var cc = rootGo.AddComponent<CapsuleCollider>();
+                cc.center = rootGo.transform.InverseTransformPoint(b.center);
+                Vector3 s = b.size;
+                cc.radius = Mathf.Max(0.02f, Mathf.Max(s.x, s.z) * 0.5f);
+                cc.height = Mathf.Max(cc.radius * 2f, s.y);
+                cc.direction = 1;
+                cc.isTrigger = m.trigger;
+                return;
+            }
+            var bc = rootGo.AddComponent<BoxCollider>();
+            bc.center = rootGo.transform.InverseTransformPoint(b.center);
             bc.size = b.size;
             bc.isTrigger = m.trigger;
+        }
+
+        // -------------------------------------------------------- demo scene
+        [MenuItem("Tools/GameKit/Create Demo Scene")]
+        public static void CreateDemoScene()
+        {
+            string[] guids = AssetDatabase.FindAssets("gamekit_unity");
+            string root = null;
+            GKManifest man = null;
+            foreach (var g in guids)
+            {
+                string p = AssetDatabase.GUIDToAssetPath(g);
+                if (p.EndsWith(ManifestName)) { root = Path.GetDirectoryName(p).Replace('\\', '/'); man = LoadManifest(root); break; }
+            }
+            if (root == null) { Debug.LogWarning("GameKit: no " + ManifestName + " found."); return; }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            var pipe = CurrentPipeline();
+            var lit = LitShader(pipe);
+
+            // mood lighting: warm key, cool sky ambient
+            foreach (var l in UnityEngine.Object.FindObjectsOfType<Light>())
+            {
+                if (l.type != LightType.Directional) continue;
+                l.transform.rotation = Quaternion.Euler(46f, -28f, 0f);
+                l.color = new Color(1f, 0.95f, 0.88f);
+                l.intensity = 1.15f;
+            }
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.62f, 0.70f, 0.84f);
+            RenderSettings.ambientEquatorColor = new Color(0.50f, 0.47f, 0.44f);
+            RenderSettings.ambientGroundColor = new Color(0.27f, 0.24f, 0.22f);
+
+            int count = man.models != null ? man.models.Length : 0;
+            int cols = Mathf.Max(4, Mathf.CeilToInt(Mathf.Sqrt(count * 1.7f)));
+            int rows = Mathf.Max(1, Mathf.CeilToInt(count / (float)cols));
+            float cell = 3.2f, rowGap = 4.0f;
+            var ordered = (man.models ?? new GKModel[0]).OrderByDescending(x => x.height_m).ToList();
+            float maxH = 1f;
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(root + "/Prefabs/" + ordered[i].name + ".prefab");
+                if (prefab == null) continue;
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                int r = i / cols, c = i % cols;
+                int inRow = Mathf.Min(cols, ordered.Count - r * cols);
+                float x = (c - (inRow - 1) * 0.5f) * cell;
+                go.transform.position = new Vector3(x, 0f, r * rowGap);
+                maxH = Mathf.Max(maxH, ordered[i].height_m);
+            }
+
+            // ground plane with the first exported texture set (or a neutral lit material)
+            float gw = cols * cell + 8f, gd = rows * rowGap + 8f;
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            ground.name = "Ground";
+            ground.transform.position = new Vector3(0f, -0.01f, (rows - 1) * rowGap * 0.5f);
+            ground.transform.localScale = new Vector3(gw / 10f, 1f, gd / 10f);
+            Material groundMat = null;
+            string gt = man.demo != null ? man.demo.ground_texture : null;
+            if (!string.IsNullOrEmpty(gt)) groundMat = AssetDatabase.LoadAssetAtPath<Material>(root + "/Materials/" + gt + "_mat.mat");
+            if (groundMat == null)
+            {
+                EnsureFolder(root, "Materials");
+                groundMat = GetOrCreate(root + "/Materials/gk_ground.mat", lit);
+                SetColor(groundMat, new Color(0.40f, 0.46f, 0.38f, 1f));
+                SetSurface(groundMat, 0f, 0.85f);
+                SetOpaque(groundMat, pipe, false);
+                ClearEmission(groundMat);
+                EditorUtility.SetDirty(groundMat);
+                AssetDatabase.SaveAssets();
+            }
+            ground.GetComponent<MeshRenderer>().sharedMaterial = groundMat;
+            GameObjectUtility.SetStaticEditorFlags(ground, StaticEditorFlags.ContributeGI);
+
+            // skybox
+            string skyName = man.demo != null ? man.demo.sky : null;
+            if (string.IsNullOrEmpty(skyName) && man.skyboxes != null && man.skyboxes.Length > 0) skyName = man.skyboxes[0].name;
+            if (!string.IsNullOrEmpty(skyName))
+            {
+                var sky = AssetDatabase.LoadAssetAtPath<Material>(root + "/Materials/" + skyName + "_skybox.mat");
+                if (sky != null) RenderSettings.skybox = sky;
+            }
+
+            // camera framed on the whole grid
+            var cam = Camera.main;
+            if (cam == null)
+            {
+                var cgo = new GameObject("Main Camera");
+                cgo.tag = "MainCamera";
+                cam = cgo.AddComponent<Camera>();
+                cgo.AddComponent<AudioListener>();
+            }
+            float cz = (rows - 1) * rowGap * 0.5f;
+            float aspect = Mathf.Max(0.6f, (float)Screen.width / Mathf.Max(1, Screen.height));
+            float halfW = cols * cell * 0.5f + 1.5f;
+            float fov = cam.fieldOfView > 1f ? cam.fieldOfView : 45f;
+            float dist = Mathf.Max(halfW / Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad) / aspect, (rows * rowGap * 0.5f + 6f));
+            float camY = Mathf.Clamp(4.5f + maxH * 0.9f + rows * 0.8f, 6f, 26f);
+            cam.transform.position = new Vector3(0f, camY, cz - dist);
+            cam.transform.LookAt(new Vector3(0f, 1.0f, cz));
+            cam.nearClipPlane = 0.2f;
+            cam.farClipPlane = Mathf.Max(200f, dist * 4f);
+
+            EditorSceneManager.SaveScene(scene, root + "/GameKit_Demo.unity");
+            Debug.Log("GameKit: demo scene saved to " + root + "/GameKit_Demo.unity");
         }
     }
 }

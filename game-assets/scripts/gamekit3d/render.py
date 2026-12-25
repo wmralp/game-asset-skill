@@ -2,6 +2,11 @@
 
 Use it to LOOK at every model you make (turntable contact sheet) and to turn
 3D props into 2D sprites for isometric or 2.5D games (ortho=True).
+
+Transparency is handled: alpha-blended materials (glass, potions, windows) are
+drawn back-to-front over the opaque pass, and additive FX faces (unlit halos,
+portals, beams) are accumulated, blurred and added on top, so previews and
+sprites match what the engines show.
 """
 import math
 
@@ -27,8 +32,24 @@ def _look(eye, target):
     return r, u, f
 
 
+def _box_blur(img, r):
+    """Separable box blur (edge clamped) for a float (H, W, 3) image."""
+    if r < 1:
+        return img
+    k = 2 * r + 1
+    p = np.pad(img, ((r, r), (0, 0), (0, 0)), mode="edge")
+    cs = np.cumsum(p, axis=0, dtype=np.float64)
+    cs = np.concatenate([np.zeros_like(cs[:1]), cs], axis=0)
+    img = ((cs[k:] - cs[:-k]) / k).astype(np.float32)
+    p = np.pad(img, ((0, 0), (r, r), (0, 0)), mode="edge")
+    cs = np.cumsum(p, axis=1, dtype=np.float64)
+    cs = np.concatenate([np.zeros_like(cs[:, :1]), cs], axis=1)
+    return ((cs[:, k:] - cs[:, :-k]) / k).astype(np.float32)
+
+
 def render(mesh, size=512, yaw=35, pitch=22, fov=28, ortho=False, ss=2, outline="#000000",
-           outline_px=None, shadow=True, light=(-0.5, 0.85, 0.55), bg=None, toon=False, margin=0.12):
+           outline_px=None, shadow=True, light=(-0.5, 0.85, 0.55), bg=None, toon=False, margin=0.12,
+           fx=True):
     """Render a Mesh to an RGBA image (transparent background unless bg is given)."""
     W = H = size * ss
     lo, hi = mesh.bounds()
@@ -54,7 +75,7 @@ def render(mesh, size=512, yaw=35, pitch=22, fov=28, ortho=False, ss=2, outline=
         return np.stack([(sx * 0.5 + 0.5) * W, (0.5 - sy * 0.5) * H, z], -1)
 
     img = np.zeros((H, W, 3), np.float32)
-    alpha = np.zeros((H, W), np.float32)
+    alpha = np.zeros((H, W), np.float32)       # visibility mask (shadow, geometry, glow)
     zbuf = np.full((H, W), np.inf, np.float32)
 
     # soft contact shadow on the ground plane
@@ -78,8 +99,13 @@ def render(mesh, size=512, yaw=35, pitch=22, fov=28, ortho=False, ss=2, outline=
     L /= np.linalg.norm(L)
     L2 = np.array([0.6, 0.3, -0.7])
     L2 /= np.linalg.norm(L2)
-    base = np.array([srgb_to_linear(rgba(mesh.materials[k].color)[:3]) for k in range(len(mesh.materials))])
+    nm = len(mesh.materials)
+    base = np.array([srgb_to_linear(rgba(mesh.materials[k].color)[:3]) for k in range(nm)]).reshape(nm, 3)
     rough = np.array([m.roughness for m in mesh.materials])
+    malpha = np.array([float(getattr(m, "alpha", 1.0)) for m in mesh.materials])
+    munlit = np.array([bool(getattr(m, "unlit", False)) for m in mesh.materials])
+    mdbl = np.array([bool(getattr(m, "double_sided", False)) for m in mesh.materials])
+    mstrength = np.array([float(getattr(m, "emissive_strength", 1.0)) if m.emissive else 0.0 for m in mesh.materials])
     diff = np.clip(n @ L, 0, 1)
     if toon:
         diff = np.where(diff > 0.45, 1.0, 0.45)
@@ -91,33 +117,89 @@ def render(mesh, size=512, yaw=35, pitch=22, fov=28, ortho=False, ss=2, outline=
     spec = (np.clip(n @ hvec, 0, 1) ** 40) * (1 - rough[mesh.fm]) * 0.6
     rim = (1 - np.clip(n @ view, 0, 1)) ** 3 * 0.15
     col = base[mesh.fm] * (hemi + diff * 0.95 + fill)[:, None] + (spec + rim)[:, None]
+    if (mstrength > 0).any():
+        col = col + base[mesh.fm] * (mstrength[mesh.fm] * 0.55)[:, None]     # soft self-glow in previews
 
     P = V[tri]                                           # (M, 3, 3)
     facing = ((P[:, 1, 0] - P[:, 0, 0]) * (P[:, 2, 1] - P[:, 0, 1]) -
               (P[:, 1, 1] - P[:, 0, 1]) * (P[:, 2, 0] - P[:, 0, 0])) < 0   # CCW in world -> CW in screen (y down)
-    for i in np.nonzero(facing)[0]:
+    fm = mesh.fm
+    kind = np.where(munlit[fm], 2, np.where(malpha[fm] < 0.999, 1, 0))
+    dbl = mdbl[fm]
+    draw = facing | dbl
+
+    def bary(i):
         p = P[i]
         x0, x1 = int(max(0, math.floor(p[:, 0].min()))), int(min(W - 1, math.ceil(p[:, 0].max())))
         y0, y1 = int(max(0, math.floor(p[:, 1].min()))), int(min(H - 1, math.ceil(p[:, 1].max())))
         if x1 < x0 or y1 < y0:
-            continue
-        ys, xs = np.mgrid[y0:y1 + 1, x0:x1 + 1].astype(np.float32) + 0.5
+            return None
         (ax, ay, az), (bx, by, bz), (cx, cy, cz) = p
         den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
         if abs(den) < 1e-9:
-            continue
+            return None
+        ys, xs = np.mgrid[y0:y1 + 1, x0:x1 + 1].astype(np.float32) + 0.5
         w0 = ((by - cy) * (xs - cx) + (cx - bx) * (ys - cy)) / den
         w1 = ((cy - ay) * (xs - cx) + (ax - cx) * (ys - cy)) / den
         w2 = 1 - w0 - w1
         inside = (w0 >= -1e-4) & (w1 >= -1e-4) & (w2 >= -1e-4)
         if not inside.any():
-            continue
+            return None
         z = w0 * az + w1 * bz + w2 * cz
+        return x0, x1, y0, y1, inside, z
+
+    # ---- opaque pass (z-buffered)
+    for i in np.nonzero(draw & (kind == 0))[0]:
+        bb = bary(i)
+        if bb is None:
+            continue
+        x0, x1, y0, y1, inside, z = bb
         zb = zbuf[y0:y1 + 1, x0:x1 + 1]
         hit = inside & (z < zb)
         zb[hit] = z[hit]
         img[y0:y1 + 1, x0:x1 + 1][hit] = col[i]
         alpha[y0:y1 + 1, x0:x1 + 1][hit] = 1.0
+
+    # ---- transparent pass (alpha blend, back-to-front, single layer depth)
+    tsel = np.nonzero(draw & (kind == 1))[0]
+    if len(tsel):
+        order = tsel[np.argsort(-P[tsel][:, :, 2].mean(1))]
+        zt = np.full((H, W), np.inf, np.float32)
+        for i in order:
+            bb = bary(i)
+            if bb is None:
+                continue
+            x0, x1, y0, y1, inside, z = bb
+            zb = zbuf[y0:y1 + 1, x0:x1 + 1]
+            ztb = zt[y0:y1 + 1, x0:x1 + 1]
+            hit = inside & (z < zb) & (z < ztb)
+            if not hit.any():
+                continue
+            al = malpha[fm[i]]
+            sl = img[y0:y1 + 1, x0:x1 + 1]
+            sl[hit] = (col[i] * al + sl[hit] * (1.0 - al)).astype(np.float32)
+            ztb[hit] = z[hit]
+            alpha[y0:y1 + 1, x0:x1 + 1][hit] = 1.0
+
+    # ---- additive FX pass (unlit glow faces): accumulate, blur, add
+    fsel = np.nonzero(draw & (kind == 2))[0] if fx else np.empty(0, np.int64)
+    if len(fsel):
+        fxb = np.zeros((H, W, 3), np.float32)
+        for i in fsel:
+            bb = bary(i)
+            if bb is None:
+                continue
+            x0, x1, y0, y1, inside, z = bb
+            zb = zbuf[y0:y1 + 1, x0:x1 + 1]
+            hit = inside & (z <= zb + radius * 0.03)
+            if not hit.any():
+                continue
+            k = malpha[fm[i]] * mstrength[fm[i]] * 0.5
+            fxb[y0:y1 + 1, x0:x1 + 1][hit] += base[fm[i]] * k
+        br = max(1, int(round(W * 0.004)))
+        fxb = _box_blur(_box_blur(fxb, br), br)
+        img += fxb
+        alpha = np.maximum(alpha, np.clip(fxb.max(axis=2) * 1.6, 0, 1))
 
     obj = np.isfinite(zbuf)
     rgb = _lin2srgb(img)

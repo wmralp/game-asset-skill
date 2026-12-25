@@ -6,101 +6,194 @@
 
 Layout written:
     GameKit/
-      gamekit_unity.json        manifest read by the editor script
-      Editor/GameKitImporter.cs import settings + materials + prefabs (auto)
-      Runtime/GameKitPickup.cs  spin/bob helper for pickup prefabs
-      Models/<name>.obj (+ .mtl) and <name>.glb (for glTFast users)
+      gamekit_unity.json          manifest read by the editor script
+      Editor/GameKitImporter.cs   import settings + materials + prefabs (auto)
+      Runtime/GameKitPickup.cs    spin/bob helper for pickup prefabs
+      Runtime/GameKitPulse.cs     emission / light pulse helper for flames and lamps
+      Models/<name>.obj (+ .mtl)  and Models/LODs/<name>_LOD1.obj ...
+      Models/glTF/<name>.glb      (only when glb=True)
       Textures/<set>/<set>_albedo|normal|roughness|ao|height.png
       Sprites/*.png   Skybox/*.png   README_UNITY.txt
 
 Unity converts the right-handed Y-up OBJ to its left-handed space by itself;
-models keep metres, pivot at the base, +Z facing forward.
+models keep metres, pivot at the base, +Z facing forward. Materials become
+lit / emissive (HDR) / transparent / additive FX materials depending on their
+flags; FX materials are exported as unlit + BLEND in GLB and tagged in MTL.
 """
 import json
 import os
 import shutil
 
 from gamekit.palette import rgb_to_hex, rgba
-from .export3d import write_obj, write_glb
+from .export3d import write_obj, write_glb, GENERATOR
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 UNITY_SRC = os.path.normpath(os.path.join(_HERE, "..", "..", "assets", "unity"))
 
 PICKUPS = {"coin", "gem", "star", "heart"}
 MESH_COLLIDER = {"rock", "gem", "coin", "star", "heart", "mushroom"}
+LIGHT_TAGS = {"light", "fire"}
 
 README = """GameKit for Unity
 =================
 
 TR
 1. Bu "GameKit" klasorunu Unity projendeki Assets/ klasorunun icine surukle.
-2. Unity iceri aktarirken her seyi kendisi ayarlar: malzemeler (Built-in, URP veya HDRP'ye gore),
-   prefab'lar ve carpisma kutulari GameKit/Prefabs icinde hazir olur.
+2. Unity iceri aktarirken her seyi kendisi ayarlar: malzemeler (Built-in, URP veya HDRP'ye gore;
+   opak, emissive/HDR parlayan, seffaf ve additive FX malzemeleri), LOD'lu prefab'lar ve
+   carpisma kutulari GameKit/Prefabs icinde hazir olur.
 3. Hazir prefab'lari sahneye surukle. Tekrar kurmak icin: Tools > GameKit > Setup Assets.
    Hepsini bir sahnede gormek icin: Tools > GameKit > Create Demo Scene.
    Skybox: Window > Rendering > Lighting > Environment > Skybox Material = GameKit/Materials/*_skybox.
    Dokular: GameKit/Materials/<doku>_mat malzemesini zemine ver.
+   Isikli prop'lar (kamp atesi, fener, mesale...) prestabinda cocuk Point Light ve
+   GameKitPulse (titresim) bileseni ile gelir; FX malzemeleri (alev, hale, portal) additive cizilir.
 
 EN
 1. Drag this "GameKit" folder into your project's Assets/ folder.
-2. On import Unity sets everything up: materials for Built-in, URP or HDRP, prefabs with colliders
-   in GameKit/Prefabs, texture import settings, a skybox material.
+2. On import Unity sets everything up: materials for Built-in, URP or HDRP (opaque, HDR emissive,
+   transparent and additive FX materials), prefabs with colliders and LODGroups in GameKit/Prefabs,
+   texture import settings and skybox materials.
 3. Drag prefabs into the scene. Re-run any time: Tools > GameKit > Setup Assets.
    See everything in one scene: Tools > GameKit > Create Demo Scene.
    Skybox: Window > Rendering > Lighting > Environment > Skybox Material.
+   Light props (campfire, lamps, torches...) come with a child Point Light and a GameKitPulse
+   flicker component; FX materials (flames, halos, portals) are drawn additively.
 
-Notes: 1 unit = 1 metre, pivot at the base. Pickups (coin, gem, star, heart) get a trigger collider
-and the GameKitPickup spin/bob script. Using glTFast instead? Export with glb on and use Models/glTF.
+Notes: 1 unit = 1 metre, pivot at the base, +Z forward. Pickups get a trigger collider and the
+GameKitPickup spin/bob script. Models are vertex-deduplicated and carry LOD1/LOD2 meshes
+(Models/LODs) wired into a LODGroup on the prefab. Static/environment meshes get lightmap UVs
+generated at import. Using glTFast instead? Re-export with glb on and use Models/glTF.
 """
 
 
+def _clean_name(name):
+    clean = "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in name)
+    return clean if clean.startswith("gk_") else "gk_" + clean
+
+
 def _unique_materials(models):
-    """Give every material a project-wide unique, Unity-safe name; same name + same look = shared."""
+    """Give every material a project-wide unique, Unity-safe name; same name + same look = shared.
+
+    Returns manifest records with kind: lit | emissive | glass | fx.
+    """
     seen = {}
     out = []
-    for name, mesh in models.items():
+    for _name, mesh in models.items():
         for m in mesh.materials:
-            key = (rgb_to_hex(rgba(m.color)), round(m.metallic, 2), round(m.roughness, 2), m.emissive)
-            clean = "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in m.name)
-            base = clean if clean.startswith("gk_") else "gk_" + clean
+            alpha = float(getattr(m, "alpha", 1.0))
+            unlit = bool(getattr(m, "unlit", False))
+            dbl = bool(getattr(m, "double_sided", False))
+            emis = rgb_to_hex(rgba(m.emissive)) if m.emissive else ""
+            estr = round(float(getattr(m, "emissive_strength", 1.0)), 3) if m.emissive else 0.0
+            col = rgb_to_hex(rgba(m.color))
+            key = (col, round(float(m.metallic), 2), round(float(m.roughness), 2), emis,
+                   estr if estr > 1.0001 else 1.0, round(alpha, 3), unlit, dbl)
+            base = _clean_name(m.name)
             nm, k = base, 2
             while nm in seen and seen[nm] != key:
                 nm = "%s_%d" % (base, k)
                 k += 1
             if nm not in seen:
                 seen[nm] = key
-                out.append({"name": nm, "color": key[0], "metallic": float(m.metallic),
-                            "roughness": float(m.roughness),
-                            "emissive": rgb_to_hex(rgba(m.emissive)) if m.emissive else ""})
+                kind = "fx" if unlit else ("glass" if alpha < 0.999 else ("emissive" if emis else "lit"))
+                out.append({"name": nm, "color": col, "metallic": float(m.metallic), "roughness": float(m.roughness),
+                            "emissive": emis, "emissive_strength": estr, "alpha": round(alpha, 3),
+                            "unlit": unlit, "double_sided": dbl, "kind": kind})
             m.name = nm
     return out
 
 
+def _light_for(name, mesh, meta):
+    """Point-light hint for light-emitting props (campfires, lamps, torches, neon...)."""
+    meta = meta or {}
+    tags = set(meta.get("tags", []))
+    cat = meta.get("category", "")
+    if not (tags & LIGHT_TAGS or cat == "fx"):
+        return None
+    emissive = [m for m in mesh.materials if m.emissive and not m.unlit]
+    if emissive:
+        best = max(emissive, key=lambda m: float(getattr(m, "emissive_strength", 1.0)))
+        color = rgb_to_hex(rgba(best.emissive))
+        strength = float(getattr(best, "emissive_strength", 1.5))
+    else:
+        color, strength = "#ffb060", 1.5
+    lo, hi = mesh.bounds()
+    size = float(max(hi - lo))
+    fire = bool(tags & {"fire"}) or cat == "fx"
+    rng = round(min(9.0, max(3.5, size * 2.6)), 2)
+    return {"color": color, "intensity": round(min(3.0, max(0.9, strength * 0.55)), 2), "range": rng,
+            "flicker": bool(fire or tags & {"fire"})}
+
+
 def export_unity(out_dir, models=None, textures=None, sprites=None, skyboxes=None, kinds=None,
-                 pixels_per_unit=100, palette_name="", glb=False):
-    """Write the GameKit folder. kinds maps model name -> prop kind (sets collider/pickup)."""
+                 pixels_per_unit=100, palette_name="", glb=False, meta=None, lods=None, demo=None,
+                 genre="", shading="flat", title=""):
+    """Write the GameKit folder.
+
+    kinds   maps model name -> prop kind (classic names drive collider/pickup defaults)
+    meta    optional maps model name -> catalog metadata (collider, category, spin, tags, budget)
+    lods    optional maps model name -> [(ratio, Mesh), ...] already decimated (LOD1, LOD2)
+    demo    optional dict: {"ground_texture": name|None, "sky": name|None}
+    """
     models = models or {}
     kinds = kinds or {}
+    meta = meta or {}
+    lods = lods or {}
     root = os.path.join(out_dir, "GameKit")
-    for sub in ("Editor", "Runtime", "Models", "Textures", "Sprites", "Skybox"):
+    for sub in ("Editor", "Runtime", "Models", "Models/LODs", "Textures", "Sprites", "Skybox"):
         os.makedirs(os.path.join(root, sub), exist_ok=True)
     shutil.copy(os.path.join(UNITY_SRC, "GameKitImporter.cs"), os.path.join(root, "Editor"))
     shutil.copy(os.path.join(UNITY_SRC, "GameKitPickup.cs"), os.path.join(root, "Runtime"))
+    shutil.copy(os.path.join(UNITY_SRC, "GameKitPulse.cs"), os.path.join(root, "Runtime"))
     with open(os.path.join(root, "README_UNITY.txt"), "w", encoding="utf-8") as f:
         f.write(README)
 
     mats = _unique_materials(models)
-    man = {"palette": palette_name, "pixels_per_unit": pixels_per_unit, "materials": mats,
-           "models": [], "textures": [], "sprites": [], "skyboxes": []}
+    man = {"generator": GENERATOR, "title": title, "genre": genre, "palette": palette_name,
+           "pixels_per_unit": pixels_per_unit, "materials": mats,
+           "models": [], "textures": [], "sprites": [], "skyboxes": [], "demo": {}}
+    total_tris = 0
+    lod_count = 0
+    used_lods_dir = False
     for name, mesh in models.items():
         kind = kinds.get(name, name)
-        write_obj(mesh, os.path.join(root, "Models", name + ".obj"))
+        mt = meta.get(name) or {}
+        cat = mt.get("category", "")
+        col = mt.get("collider")
+        if col is None:
+            col = "mesh" if kind in MESH_COLLIDER else "box"
+        if col not in ("mesh", "box", "hull", "cyl", "capsule", "none"):
+            col = "box"
+        spin = bool(mt.get("spin", kind in PICKUPS))
+        trigger = bool(spin or cat == "pickup" or kind in PICKUPS)
+        write_obj(mesh, os.path.join(root, "Models", name + ".obj"), shading)
+        lo, hi = mesh.bounds()
+        size = [round(float(x), 3) for x in (hi - lo)]
+        ent = {"name": name, "file": "Models/%s.obj" % name, "collider": col, "trigger": trigger, "spin": spin,
+               "category": cat or "prop", "triangles": int(mesh.triangle_count()), "height_m": size[1],
+               "materials": [m.name for m in mesh.materials], "lods": []}
+        for li, item in enumerate(lods.get(name) or []):
+            ratio, lm = item
+            lf = "Models/LODs/%s_LOD%d.obj" % (name, li + 1)
+            write_obj(lm, os.path.join(root, lf), shading)
+            ent["lods"].append({"file": lf, "ratio": ratio, "triangles": int(lm.triangle_count())})
+            used_lods_dir = True
+            lod_count += 1
+        light = _light_for(name, mesh, mt)
+        if light:
+            ent["light"] = light
         if glb:
-            write_glb(mesh, os.path.join(root, "Models", "glTF", name + ".glb"))
-        man["models"].append({"name": name, "file": "Models/%s.obj" % name,
-                              "collider": "mesh" if kind in MESH_COLLIDER else "box",
-                              "trigger": kind in PICKUPS, "spin": kind in PICKUPS,
-                              "materials": [m.name for m in mesh.materials]})
+            gf = "Models/glTF/%s.glb" % name
+            write_glb(mesh, os.path.join(root, gf), shading, "materials")
+            ent["glb"] = gf
+        man["models"].append(ent)
+        total_tris += ent["triangles"]
+    if not used_lods_dir:
+        try:
+            os.rmdir(os.path.join(root, "Models", "LODs"))
+        except OSError:
+            pass
     for tname, maps in (textures or {}).items():
         d = os.path.join(root, "Textures", tname)
         os.makedirs(d, exist_ok=True)
@@ -116,6 +209,16 @@ def export_unity(out_dir, models=None, textures=None, sprites=None, skyboxes=Non
         fn = sname + "_equirect.png"
         img.save(os.path.join(root, "Skybox", fn), optimize=True)
         man["skyboxes"].append({"name": sname, "file": "Skybox/" + fn})
+    d = dict(demo or {})
+    ground = d.get("ground_texture")
+    if ground is None and textures:
+        ground = next(iter(textures))
+    sky = d.get("sky")
+    if sky is None and man["skyboxes"]:
+        sky = man["skyboxes"][0]["name"]
+    man["demo"] = {"ground_texture": ground or "", "sky": sky or ""}
+    man["stats"] = {"models": len(man["models"]), "triangles": total_tris, "lods": lod_count, "materials": len(mats),
+                    "textures": len(man["textures"]), "skyboxes": len(man["skyboxes"])}
     with open(os.path.join(root, "gamekit_unity.json"), "w", encoding="utf-8") as f:
         json.dump(man, f, indent=1)
     return root

@@ -1,15 +1,30 @@
+# gamekit3d materials
 newmtl gk_chest_wood
 Kd 0.6118 0.3843 0.2039
 Ka 0 0 0
 Ks 0.100 0.100 0.100
 Ns 44.0
-d 1
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_chest_wood_2
+Kd 0.7176 0.4549 0.2431
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
 illum 2
 
 newmtl gk_chest_metal
-Kd 1.0000 0.8235 0.2471
+Kd 0.9686 0.8314 0.5333
 Ka 0 0 0
 Ks 0.350 0.350 0.350
 Ns 144.0
-d 1
+Pm 0.900
+Pr 0.300
+d 1.0000
 illum 2

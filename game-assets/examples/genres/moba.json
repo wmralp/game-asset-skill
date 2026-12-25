@@ -1,0 +1,93 @@
+{
+ "genre": "moba",
+ "title": "MOBA / Battle Royale Starter Kit",
+ "out": "out/genres/moba",
+ "format": ["glb", "obj"],
+ "shading": "flat",
+ "lod": true,
+ "unity": {
+  "pixels_per_unit": 100,
+  "glb": false,
+  "ground_texture": "grass",
+  "sky": "sky_moba"
+ },
+ "models": [
+  {"prop": "nexus_crystal", "team": "blue"},
+  {"prop": "nexus_crystal", "name": "nexus_crystal_red", "team": "red"},
+  {"prop": "moba_tower", "team": "blue"},
+  {"prop": "moba_tower", "name": "moba_tower_red", "team": "red"},
+  {"prop": "moba_inhibitor", "team": "blue"},
+  {"prop": "moba_wall"},
+  {"prop": "moba_bush"},
+  {"prop": "moba_brush", "seed": 1},
+  {"prop": "moba_brush", "name": "moba_brush_b", "seed": 4},
+  {"prop": "moba_lane_tile"},
+  {"prop": "moba_river_tile"},
+  {"prop": "loot_crate_br", "name": "loot_crate_rare", "rarity": "rare"},
+  {"prop": "loot_crate_br", "name": "loot_crate_legendary", "rarity": "legendary"},
+  {"prop": "airdrop_crate"},
+  {"prop": "loot_spawn_pad"},
+  {"prop": "pickaxe"},
+  {"prop": "spawn_beacon"},
+  {"prop": "buff_shrine"},
+  {"prop": "moba_ward"},
+  {"prop": "energy_orb"},
+  {"prop": "med_pack_br"}
+ ],
+ "sprites": [
+  {"model": "nexus_crystal", "iso": true, "size": 256},
+  {"model": "moba_tower_red", "iso": true, "size": 256},
+  {"model": "airdrop_crate", "iso": true, "size": 192}
+ ],
+ "textures": [
+  {"type": "moss_stone", "size": 1024},
+  {"type": "grass", "size": 512},
+  {"type": "dirt", "size": 512}
+ ],
+ "skybox": [
+  {"preset": "day", "name": "sky_moba", "equirect": 1024}
+ ],
+ "art": [
+  {
+   "name": "moba_lane",
+   "preset": "moba_arena",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {"prop": "moba_tower", "at": [-0.15, 0, -0.55]},
+    {"prop": "moba_lane_tile", "at": [0, 0, 0.85]},
+    {"prop": "moba_wall", "at": [-1.85, 0, -0.75], "rotate": 22},
+    {"prop": "moba_bush", "at": [1.6, 0, 0.05]},
+    {"prop": "loot_crate_br", "at": [0.95, 0, 1.3], "rotate": -18},
+    {"prop": "energy_orb", "at": [-1.0, 0, 1.3]}
+   ]
+  },
+  {
+   "name": "moba_clash",
+   "preset": "moba_arena",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {"prop": "nexus_crystal", "team": "blue", "at": [-1.6, 0, 0.05], "rotate": 10},
+    {"prop": "nexus_crystal", "team": "red", "at": [1.6, 0, 0.05], "rotate": -10},
+    {"prop": "energy_orb", "at": [0, 0, 0.75]},
+    {"prop": "spawn_beacon", "at": [-2.85, 0, -0.55]},
+    {"prop": "moba_ward", "at": [2.8, 0, -0.5]}
+   ]
+  },
+  {
+   "name": "moba_jungle",
+   "preset": "dusk",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {"prop": "moba_river_tile", "at": [0, 0, 0]},
+    {"prop": "moba_brush", "seed": 2, "at": [-1.1, 0, 0.75], "rotate": 20},
+    {"prop": "moba_brush", "seed": 5, "at": [1.15, 0, 0.8], "rotate": -30},
+    {"prop": "moba_bush", "at": [-1.35, 0, -0.5]},
+    {"prop": "buff_shrine", "at": [0.8, 0, -0.65], "rotate": -12},
+    {"prop": "loot_crate_br", "rarity": "legendary", "at": [-0.15, 0, -1.0], "rotate": 14}
+   ]
+  }
+ ]
+}

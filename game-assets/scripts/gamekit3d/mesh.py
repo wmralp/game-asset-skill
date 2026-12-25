@@ -11,12 +11,35 @@ import numpy as np
 
 
 class Material:
-    def __init__(self, name, color, roughness=0.8, metallic=0.0, emissive=None):
+    """PBR material. Only `name` and `color` are required.
+
+    emissive          sRGB hex glow colour (None = not emissive)
+    emissive_strength HDR multiplier for the glow (used by cinematic renders / glTF / Unity)
+    alpha             1 = opaque, < 1 = transparent (glTF BLEND, Unity transparent)
+    unlit             True = FX / glow card: ignores lights, drawn additively by the cinematic
+                      renderer, exported as KHR_materials_unlit + BLEND. A material with
+                      alpha < 1 but unlit=False is ordinary alpha-blended glass/ice.
+    double_sided      True = visible from both sides (leaves, cloth, FX)
+    texture           optional name of a PBR texture set (see references/3d-guide.md)
+    """
+
+    def __init__(self, name, color, roughness=0.8, metallic=0.0, emissive=None,
+                 emissive_strength=1.0, alpha=1.0, unlit=False, double_sided=False, texture=None):
         self.name = name
         self.color = color            # sRGB hex or (r, g, b)
         self.roughness = roughness
         self.metallic = metallic
         self.emissive = emissive      # sRGB hex or None
+        self.emissive_strength = float(emissive_strength)
+        self.alpha = float(alpha)
+        self.unlit = bool(unlit)
+        self.double_sided = bool(double_sided)
+        self.texture = texture
+
+    @property
+    def fx(self):
+        """FX materials are drawn additively in the cinematic renderer (glow, flames, beams)."""
+        return self.unlit
 
     def __repr__(self):
         return "Material(%s, %s)" % (self.name, self.color)
@@ -29,6 +52,7 @@ class Mesh:
         self.fm = np.full(len(self.f), mat, np.int64)
         self.materials = materials or []
         self.name = name
+        self.uv = None                # optional per-vertex UVs, shape (len(v), 2)
 
     # ---- transforms (all return self for chaining) -----------------------
     def translate(self, x=0, y=0, z=0):
@@ -59,7 +83,93 @@ class Mesh:
     def copy(self):
         m = Mesh(self.v.copy(), self.f.copy(), 0, list(self.materials), self.name)
         m.fm = self.fm.copy()
+        m.uv = None if self.uv is None else self.uv.copy()
         return m
+
+    def flip(self):
+        """Reverse triangle winding (use after mirroring by hand)."""
+        self.f = self.f[:, ::-1].copy()
+        return self
+
+    def mirror(self, axis="x"):
+        """Mirror across a plane through the origin; winding is fixed automatically."""
+        i = {"x": 0, "y": 1, "z": 2}[axis]
+        s = [1.0, 1.0, 1.0]
+        s[i] = -1.0
+        self.v = self.v * np.array(s)
+        self.f = self.f[:, ::-1].copy()
+        return self
+
+    def transform(self, matrix):
+        """Apply a 3x3 (rotation/scale) or 4x4 homogeneous matrix."""
+        M = np.asarray(matrix, np.float64)
+        if M.shape == (4, 4):
+            v = self.v @ M[:3, :3].T + M[:3, 3]
+            if np.linalg.det(M[:3, :3]) < 0:
+                self.f = self.f[:, ::-1].copy()
+            self.v = v
+        elif M.shape == (3, 3):
+            if np.linalg.det(M) < 0:
+                self.f = self.f[:, ::-1].copy()
+            self.v = self.v @ M.T
+        else:
+            raise ValueError("matrix must be 3x3 or 4x4")
+        return self
+
+    def weld(self, eps=1e-5):
+        """Merge duplicate vertices, remap faces, drop degenerate triangles (smaller export)."""
+        if not len(self.v):
+            return self
+        key = np.round(self.v / eps).astype(np.int64)
+        _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+        inv = np.asarray(inv).reshape(-1)
+        self.v = self.v[first]
+        if self.uv is not None:
+            self.uv = self.uv[first]
+        self.f = inv[self.f]
+        keep = (self.f[:, 0] != self.f[:, 1]) & (self.f[:, 1] != self.f[:, 2]) & (self.f[:, 0] != self.f[:, 2])
+        self.f, self.fm = self.f[keep], self.fm[keep]
+        return self.drop_degenerate()
+
+    def decimate(self, ratio=0.5, min_tris=12):
+        """Cheap LOD: vertex-cluster decimation. Returns a new mesh with about `ratio`
+        of the triangles (keeps material assignment, pivot and bounds)."""
+        tris = len(self.f)
+        copy = self.copy()
+        if tris <= min_tris or ratio >= 0.999 or not len(self.v):
+            return copy
+        lo, hi = self.v.min(0), self.v.max(0)
+        ext = float(np.max(hi - lo)) or 1.0
+        target = max(4, int(round(tris * ratio)))
+        best = None
+        for frac in np.linspace(0.012, 0.6, 28):
+            cell = frac * ext
+            keys = np.floor((self.v - lo) / cell + 1e-9).astype(np.int64)
+            _, inv = np.unique(keys, axis=0, return_inverse=True)
+            k = int(inv.max()) + 1
+            rep = np.zeros((k, 3))
+            cnt = np.zeros(k)
+            np.add.at(rep, inv, self.v)
+            np.add.at(cnt, inv, 1.0)
+            rep /= cnt[:, None]
+            f = inv[self.f]
+            ok = (f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])
+            f2, fm2 = f[ok], self.fm[ok]
+            if len(f2):
+                a, b, c = rep[f2[:, 0]], rep[f2[:, 1]], rep[f2[:, 2]]
+                area = np.linalg.norm(np.cross(b - a, c - a), axis=1)
+                f2, fm2 = f2[area > 1e-12], fm2[area > 1e-12]
+            n = len(f2)
+            if n < 4:
+                continue
+            score = abs(n - target) + (0 if n <= target else (n - target) * 4)
+            if best is None or score < best[0]:
+                # compact used vertices
+                used, inv2 = np.unique(f2.ravel(), return_inverse=True)
+                m = Mesh(rep[used], inv2.reshape(-1, 3), 0, list(self.materials), self.name)
+                m.fm = fm2.astype(np.int64)
+                best = (score, m)
+        return best[1] if best is not None else copy
 
     # ---- queries ---------------------------------------------------------
     def bounds(self):
@@ -87,27 +197,56 @@ class Mesh:
 
 
 def merge(*meshes, name="mesh"):
-    """Join meshes; materials are concatenated and de-duplicated by name."""
+    """Join meshes; materials are de-duplicated by name (same name = shared slot).
+
+    Empty meshes are skipped. If two materials share a name but have a different
+    look, the later one is renamed (`name_2`) so colours never bleed between parts.
+    """
     out = Mesh(name=name)
     mats, index = [], {}
     vs, fs, fms = [], [], []
     off = 0
     for m in meshes:
+        if len(m.v) == 0 or len(m.f) == 0:
+            continue
         remap = []
         for mat in (m.materials or [Material("default", "#CCCCCC")]):
-            if mat.name not in index:
-                index[mat.name] = len(mats)
+            key = (mat.name, str(mat.color), round(mat.roughness, 3), round(mat.metallic, 3), mat.emissive,
+                   round(mat.emissive_strength, 3), round(mat.alpha, 3), mat.unlit, mat.double_sided, mat.texture)
+            nm = mat.name
+            k = 2
+            while nm in index and index[nm][0] != key:
+                nm = "%s_%d" % (mat.name, k)
+                k += 1
+            if nm not in index:
+                index[nm] = (key, len(mats))
+                if nm != mat.name:
+                    import copy as _copy
+                    mat = _copy.copy(mat)
+                    mat.name = nm
                 mats.append(mat)
-            remap.append(index[mat.name])
+            remap.append(index[nm][1])
         vs.append(m.v)
         fs.append(m.f + off)
-        fms.append(np.array(remap)[m.fm] if len(m.fm) else m.fm)
+        fms.append(np.array(remap, np.int64)[m.fm] if len(m.fm) else m.fm.astype(np.int64))
         off += len(m.v)
-    out.v = np.vstack(vs)
-    out.f = np.vstack(fs)
-    out.fm = np.concatenate(fms)
+    if vs:
+        out.v = np.vstack(vs)
+        out.f = np.vstack(fs)
+        out.fm = np.concatenate(fms)
     out.materials = mats
     return out
+
+
+def place(mesh, at=(0, 0, 0), rot=None, scale=None):
+    """Convenience: scale, rotate (axis, degrees) or [(axis, deg), ...], then translate."""
+    if scale is not None:
+        mesh.scale(*(scale if isinstance(scale, (list, tuple)) else [scale]))
+    if rot:
+        for axis, deg in ([rot] if isinstance(rot, tuple) and len(rot) == 2 and isinstance(rot[0], str) else rot):
+            mesh.rotate(axis, deg)
+    mesh.translate(*at)
+    return mesh
 
 
 # ---------------------------------------------------------------- noise ----
@@ -299,8 +438,8 @@ def _offset(poly, d):
     e1, e2 = P - prv, nxt - P
     n1 = np.stack([e1[:, 1], -e1[:, 0]], 1)
     n2 = np.stack([e2[:, 1], -e2[:, 0]], 1)
-    n1 /= np.linalg.norm(n1, axis=1, keepdims=True)
-    n2 /= np.linalg.norm(n2, axis=1, keepdims=True)
+    n1 /= np.maximum(np.linalg.norm(n1, axis=1, keepdims=True), 1e-12)
+    n2 /= np.maximum(np.linalg.norm(n2, axis=1, keepdims=True), 1e-12)
     m = n1 + n2
     m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
     cos = np.clip((m * n1).sum(1), 0.35, 1)
@@ -399,3 +538,197 @@ def heart_outline(r=0.5, n=40):
 
 def circle_outline(r=0.5, n=24):
     return [(r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+
+
+# ------------------------------------------------- extended primitives ----
+
+def uv_sphere(radius=0.5, segments=12, rings=8, name="sphere"):
+    """Smooth-lathe sphere with its base at y=0, pivot centred on the vertical axis."""
+    prof = [(0.0, -radius)]
+    for i in range(1, rings):
+        a = -math.pi / 2 + math.pi * i / rings
+        prof.append((radius * math.cos(a), radius * math.sin(a)))
+    prof.append((0.0, radius))
+    return lathe(prof, segments, name).translate(0, radius, 0)
+
+
+def capsule(radius=0.3, height=1.0, segments=12, cap_rings=3, name="capsule"):
+    """Pill shape: cylinder of `height` with hemispherical caps; total height = height + 2*radius."""
+    prof = [(0.0, 0.0)]
+    for i in range(1, cap_rings + 1):
+        a = -math.pi / 2 + (math.pi / 2) * i / cap_rings
+        prof.append((radius * math.cos(a), radius + radius * math.sin(a)))
+    for i in range(1, cap_rings + 1):
+        a = (math.pi / 2) * i / cap_rings
+        prof.append((radius * math.cos(a), radius + height + radius * math.sin(a)))
+    prof.append((0.0, 2 * radius + height))
+    return lathe(prof, segments, name)
+
+
+def torus(R=0.5, r=0.15, seg_major=16, seg_minor=8, name="torus"):
+    """Doughnut lying in the XZ plane (hole axis = Y), centred on the origin."""
+    V, F = [], []
+    for i in range(seg_major):
+        u = 2 * math.pi * i / seg_major
+        cu, su = math.cos(u), math.sin(u)
+        for j in range(seg_minor):
+            v = 2 * math.pi * j / seg_minor
+            cv, sv = math.cos(v), math.sin(v)
+            V.append(((R + r * cv) * cu, r * sv, (R + r * cv) * su))
+    for i in range(seg_major):
+        i2 = (i + 1) % seg_major
+        for j in range(seg_minor):
+            j2 = (j + 1) % seg_minor
+            A, B = i * seg_minor + j, i2 * seg_minor + j
+            C, D = i * seg_minor + j2, i2 * seg_minor + j2
+            F.append((A, C, B))
+            F.append((B, C, D))
+    return Mesh(V, F, name=name).drop_degenerate()
+
+
+def tube(path, radius=0.1, segments=8, caps=True, name="tube"):
+    """Sweep a circle along a 3D polyline (pipes, handles, branches, ropes, bows, cables)."""
+    P = np.asarray(path, float)
+    n = len(P)
+    if n < 2:
+        raise ValueError("tube needs at least 2 points")
+    tang = np.zeros_like(P)
+    tang[1:-1] = P[2:] - P[:-2]
+    tang[0] = P[1] - P[0]
+    tang[-1] = P[-1] - P[-2]
+    tang /= np.maximum(np.linalg.norm(tang, axis=1, keepdims=True), 1e-12)
+    t0 = tang[0]
+    ref = np.array([0.0, 1.0, 0.0]) if abs(t0[1]) < 0.9 else np.array([1.0, 0.0, 0.0])
+    nrm = np.cross(t0, ref)
+    nrm /= np.linalg.norm(nrm)
+    th = np.linspace(0, 2 * math.pi, segments, endpoint=False)
+    V = []
+    for i in range(n):
+        t = tang[i]
+        nrm = nrm - t * float(np.dot(nrm, t))
+        ln = float(np.linalg.norm(nrm))
+        if ln < 1e-9:
+            ref = np.array([0.0, 1.0, 0.0]) if abs(t[1]) < 0.9 else np.array([1.0, 0.0, 0.0])
+            nrm = np.cross(t, ref)
+            ln = float(np.linalg.norm(nrm))
+        nrm = nrm / ln
+        b = np.cross(t, nrm)
+        for a in th:
+            V.append(P[i] + radius * (math.cos(a) * nrm + math.sin(a) * b))
+    F = []
+    for i in range(n - 1):
+        for j in range(segments):
+            j2 = (j + 1) % segments
+            A, B = i * segments + j, i * segments + j2
+            C, D = (i + 1) * segments + j, (i + 1) * segments + j2
+            F.append((A, B, C))
+            F.append((B, D, C))
+    if caps:
+        V.append(P[0])
+        c0 = len(V) - 1
+        V.append(P[-1])
+        c1 = len(V) - 1
+        for j in range(segments):
+            j2 = (j + 1) % segments
+            F.append((c0, j2, j))
+            F.append((c1, (n - 1) * segments + j, (n - 1) * segments + j2))
+    return Mesh(V, F, name=name).drop_degenerate()
+
+
+def catmull(points, samples=6, closed=False):
+    """Smooth Catmull-Rom curve through `points` -> dense polyline for tube()/loft()."""
+    P = np.asarray(points, float)
+    n = len(P)
+    if n < 3:
+        return P
+    out = []
+    for i in range(n if closed else n - 1):
+        p0 = P[(i - 1) % n] if (closed or i > 0) else 2 * P[0] - P[1]
+        p1 = P[i % n]
+        p2 = P[(i + 1) % n]
+        p3 = P[(i + 2) % n] if (closed or i + 2 < n) else 2 * P[-1] - P[-2]
+        for k in range(samples):
+            t = k / samples
+            t2, t3 = t * t, t * t * t
+            out.append(0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2
+                              + (-p0 + 3 * p1 - 3 * p2 + p3) * t3))
+    if not closed:
+        out.append(P[-1])
+    return np.array(out)
+
+
+def wedge(w=1.0, h=1.0, d=1.0, name="wedge"):
+    """Triangular ramp: rises from y=0 at -x to y=h at +x, depth d along Z."""
+    return extrude([(-w / 2, 0), (w / 2, 0), (w / 2, h)], d, name=name)
+
+
+def plane(w=1.0, d=1.0, name="plane"):
+    """Flat ground quad in the XZ plane at y=0 facing +Y."""
+    a, b, c, e = (-w / 2, 0, -d / 2), (w / 2, 0, -d / 2), (-w / 2, 0, d / 2), (w / 2, 0, d / 2)
+    return Mesh([a, b, c, e], [(0, 2, 1), (1, 2, 3)], name=name)
+
+
+def quad(p0, p1, p2, p3, name="quad"):
+    """Single quad from 4 points given counter-clockwise as seen from the front."""
+    return Mesh([p0, p1, p2, p3], [(0, 1, 2), (0, 2, 3)], name=name)
+
+
+def disc(radius=0.5, segments=24, name="disc"):
+    """Flat circle in the XZ plane facing +Y, centred on the origin."""
+    V = [(radius * math.cos(2 * math.pi * i / segments), 0.0, -radius * math.sin(2 * math.pi * i / segments))
+         for i in range(segments)]
+    V.append((0.0, 0.0, 0.0))
+    F = [(i, (i + 1) % segments, segments) for i in range(segments)]
+    return Mesh(V, F, name=name).drop_degenerate()
+
+
+def stairs(width=1.2, height=1.0, depth=1.4, steps=5, name="stairs"):
+    """Solid staircase rising toward +Z (first step at -depth/2, top at +depth/2)."""
+    run, rise = depth / steps, height / steps
+    parts = []
+    for i in range(steps):
+        h = rise * (i + 1)
+        b = box(width, h, run, name="step")
+        b.translate(0, 0, -depth / 2 + run * (i + 0.5))
+        parts.append(b)
+    return merge(*parts, name=name)
+
+
+def gear_outline(r=0.5, teeth=10, inner=0.74):
+    """2D cog outline (for extrude)."""
+    pts = []
+    w = 2 * math.pi / teeth
+    for i in range(teeth):
+        a = i * w
+        for ang, rr in ((a - 0.30 * w, r), (a + 0.30 * w, r), (a + 0.50 * w, r * inner), (a + w - 0.50 * w, r * inner)):
+            pts.append((rr * math.cos(ang), rr * math.sin(ang)))
+    return pts
+
+
+def rounded_rect_outline(w=1.0, h=1.0, r=0.12, n=4):
+    """2D rounded rectangle outline, counter-clockwise, centred on the origin."""
+    r = min(r, w / 2, h / 2)
+    pts = []
+    for cx, cy, a0 in ((w / 2 - r, -h / 2 + r, -math.pi / 2), (w / 2 - r, h / 2 - r, 0.0),
+                       (-w / 2 + r, h / 2 - r, math.pi / 2), (-w / 2 + r, -h / 2 + r, math.pi)):
+        for k in range(n + 1):
+            a = a0 + (math.pi / 2) * k / n
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return pts
+
+
+def ngon_outline(r=0.5, n=6, rot=0.0):
+    """Regular polygon outline (counter-clockwise)."""
+    return [(r * math.cos(2 * math.pi * i / n + rot), r * math.sin(2 * math.pi * i / n + rot)) for i in range(n)]
+
+
+def leaf_outline(length=1.0, width=0.4, n=10):
+    """Pointed leaf outline along +Y (base at origin), for extrude()."""
+    pts = []
+    for i in range(n + 1):
+        t = i / n
+        pts.append((width / 2 * math.sin(math.pi * t) ** 0.8, length * t))
+    for i in range(n - 1, 0, -1):
+        t = i / n
+        pts.append((-width / 2 * math.sin(math.pi * t) ** 0.8, length * t))
+    return pts

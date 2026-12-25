@@ -1,0 +1,96 @@
+{
+ "genre": "horror",
+ "title": "Horror & Survival Starter Kit",
+ "out": "out/genres/horror",
+ "format": ["glb", "obj"],
+ "shading": "flat",
+ "lod": true,
+ "unity": {
+  "pixels_per_unit": 100,
+  "glb": false,
+  "ground_texture": "moss_stone",
+  "sky": "sky_horror"
+ },
+ "models": [
+  {"prop": "dead_tree"},
+  {"prop": "gravestone", "name": "gravestone_round", "variant": "round"},
+  {"prop": "gravestone", "name": "gravestone_cross", "variant": "cross"},
+  {"prop": "gravestone", "name": "gravestone_obelisk", "variant": "obelisk"},
+  {"prop": "mausoleum"},
+  {"prop": "horror_lamp"},
+  {"prop": "vault_door"},
+  {"prop": "locker"},
+  {"prop": "hospital_bed"},
+  {"prop": "generator"},
+  {"prop": "workbench"},
+  {"prop": "tent"},
+  {"prop": "watchtower"},
+  {"prop": "wooden_spikes"},
+  {"prop": "ritual_altar"},
+  {"prop": "candle_cluster"},
+  {"prop": "hanging_cage"},
+  {"prop": "rune_circle"},
+  {"prop": "flashlight"},
+  {"prop": "iron_fence"}
+ ],
+ "sprites": [
+  {"model": "gravestone_round", "directions": 4, "size": 128, "name": "gravestone_4dir"},
+  {"model": "flashlight", "iso": true, "size": 192},
+  {"model": "dead_tree", "iso": true, "size": 256}
+ ],
+ "textures": [
+  {"type": "moss_stone", "size": 1024},
+  {"type": "concrete", "size": 1024},
+  {"type": "rust", "size": 512},
+  {"type": "bark", "size": 512}
+ ],
+ "skybox": [
+  {"preset": "horror", "name": "sky_horror", "equirect": 1024}
+ ],
+ "art": [
+  {
+   "name": "horror_graveyard",
+   "preset": "horror",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {"prop": "dead_tree", "at": [0.55, 0, -0.6], "scale": 1.12},
+    {"prop": "gravestone", "variant": "round", "at": [-0.9, 0, 0.4], "rotate": 14},
+    {"prop": "gravestone", "variant": "cross", "at": [0.95, 0, 0.75], "rotate": -16},
+    {"prop": "gravestone", "variant": "obelisk", "at": [-1.85, 0, -0.25], "rotate": -8},
+    {"prop": "mausoleum", "at": [-2.5, 0, -1.45], "rotate": 24},
+    {"prop": "horror_lamp", "at": [2.1, 0, -0.7]},
+    {"prop": "candle_cluster", "at": [-0.2, 0, 0.95]}
+   ]
+  },
+  {
+   "name": "horror_bunker",
+   "preset": "moonlight",
+   "width": 960,
+   "height": 540,
+   "margin": 0.08,
+   "items": [
+    {"prop": "vault_door", "at": [0, 0, -1.05]},
+    {"prop": "generator", "at": [-1.45, 0, 0.2], "rotate": 20},
+    {"prop": "workbench", "at": [1.35, 0, -0.05], "rotate": -22},
+    {"prop": "flashlight", "at": [-0.45, 0, 1.05], "rotate": 35},
+    {"prop": "candle_cluster", "at": [0.82, 0, 1.1]}
+   ]
+  },
+  {
+   "name": "horror_ritual",
+   "preset": "horror",
+   "width": 960,
+   "height": 540,
+   "margin": 0.08,
+   "items": [
+    {"prop": "rune_circle", "at": [0, 0, 0.2]},
+    {"prop": "ritual_altar", "at": [0, 0, -0.2]},
+    {"prop": "candle_cluster", "at": [-0.92, 0, 0.82]},
+    {"prop": "candle_cluster", "at": [0.92, 0, 0.82]},
+    {"prop": "dead_tree", "at": [1.95, 0, -1.05], "scale": 1.0},
+    {"prop": "hanging_cage", "at": [-1.85, 0, -0.75]}
+   ]
+  }
+ ]
+}

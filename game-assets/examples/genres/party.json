@@ -1,0 +1,96 @@
+{
+ "genre": "party",
+ "title": "Party & Social Deduction Starter Kit",
+ "out": "out/genres/party",
+ "format": ["glb", "obj"],
+ "shading": "flat",
+ "lod": true,
+ "unity": {
+  "pixels_per_unit": 100,
+  "glb": false,
+  "ground_texture": "floor_tiles",
+  "sky": "sky_party"
+ },
+ "models": [
+  {"prop": "meeting_table"},
+  {"prop": "podium"},
+  {"prop": "voting_booth"},
+  {"prop": "ballot_box"},
+  {"prop": "task_console"},
+  {"prop": "meeple_token", "name": "meeple_red", "color": "red"},
+  {"prop": "meeple_token", "name": "meeple_blue", "color": "blue"},
+  {"prop": "meeple_token", "name": "meeple_yellow", "color": "yellow"},
+  {"prop": "dice"},
+  {"prop": "playing_cards"},
+  {"prop": "party_banner"},
+  {"prop": "photo_booth"},
+  {"prop": "pinata"},
+  {"prop": "confetti_cannon"},
+  {"prop": "emergency_bell"},
+  {"prop": "vent_grate"},
+  {"prop": "security_camera"},
+  {"prop": "trivia_buzzer"}
+ ],
+ "sprites": [
+  {"model": "meeple_red", "iso": true, "size": 192},
+  {"model": "dice", "iso": true, "size": 192},
+  {"model": "ballot_box", "iso": true, "size": 256}
+ ],
+ "textures": [
+  {"type": "floor_tiles", "size": 1024},
+  {"type": "planks", "size": 512},
+  {"type": "fabric", "size": 512}
+ ],
+ "skybox": [
+  {"preset": "day", "name": "sky_party", "equirect": 1024}
+ ],
+ "art": [
+  {
+   "name": "party_council",
+   "preset": "party_bright",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {"prop": "meeting_table", "at": [0, 0, -0.15]},
+    {"prop": "podium", "at": [0, 0, -1.95]},
+    {"prop": "voting_booth", "at": [-2.15, 0, 0.45], "rotate": 35},
+    {"prop": "ballot_box", "at": [2.0, 0, 0.8], "rotate": -15},
+    {"prop": "party_banner", "at": [-2.3, 0, -1.5], "rotate": 18},
+    {"prop": "meeple_token", "color": "red", "at": [0.45, 0, 1.22], "rotate": 20},
+    {"prop": "meeple_token", "color": "blue", "at": [0.9, 0, 1.35], "rotate": -15},
+    {"prop": "meeple_token", "color": "yellow", "at": [-0.4, 0, 1.28], "rotate": 10}
+   ]
+  },
+  {
+   "name": "party_photobooth",
+   "preset": "party_bright",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {"prop": "photo_booth", "at": [0, 0, -0.1]},
+    {"prop": "confetti_cannon", "at": [-1.65, 0, 0.95], "rotate": 25},
+    {"prop": "confetti_cannon", "at": [1.7, 0, 0.88], "rotate": -30},
+    {"prop": "pinata", "at": [2.35, 0, -0.65], "rotate": -14},
+    {"prop": "balloon_cluster", "colors": ["balloon_red", "balloon_blue", "balloon_yellow"], "at": [-2.25, 0, -0.6]},
+    {"prop": "meeple_token", "color": "red", "at": [-0.8, 0, 1.2], "rotate": 15},
+    {"prop": "meeple_token", "color": "blue", "at": [0.62, 0, 1.28], "rotate": -12}
+   ]
+  },
+  {
+   "name": "party_tabletop",
+   "preset": "toybox",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {"prop": "dice", "at": [0.0, 0, 0.05], "rotate": 18, "scale": 1.1},
+    {"prop": "playing_cards", "at": [-0.78, 0, 0.3], "rotate": 12, "scale": 1.1},
+    {"prop": "trivia_buzzer", "at": [0.78, 0, 0.32], "scale": 1.1},
+    {"prop": "meeple_token", "color": "red", "at": [-0.45, 0, -0.4], "rotate": 15, "scale": 1.15},
+    {"prop": "meeple_token", "color": "blue", "at": [0.08, 0, -0.48], "rotate": -20, "scale": 1.15},
+    {"prop": "meeple_token", "color": "yellow", "at": [0.6, 0, -0.38], "rotate": 8, "scale": 1.15},
+    {"prop": "ballot_box", "at": [-1.55, 0, -0.3], "rotate": 20, "scale": 1.1},
+    {"prop": "emergency_bell", "at": [1.55, 0, -0.35], "rotate": -18, "scale": 1.1}
+   ]
+  }
+ ]
+}

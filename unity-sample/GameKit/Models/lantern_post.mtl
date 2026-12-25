@@ -1,0 +1,105 @@
+# gamekit3d materials
+newmtl gk_lamp_base
+Kd 0.7216 0.6980 0.6510
+Ka 0 0 0
+Ks 0.050 0.050 0.050
+Ns 24.0
+Pm 0.000
+Pr 0.900
+d 1.0000
+illum 2
+
+newmtl gk_lamp_post
+Kd 0.2902 0.3098 0.3529
+Ka 0 0 0
+Ks 0.275 0.275 0.275
+Ns 114.0
+Pm 0.700
+Pr 0.450
+d 1.0000
+illum 2
+
+newmtl gk_lamp_collar
+Kd 0.2902 0.3098 0.3529
+Ka 0 0 0
+Ks 0.275 0.275 0.275
+Ns 114.0
+Pm 0.700
+Pr 0.450
+d 1.0000
+illum 2
+
+newmtl gk_lamp_arm
+Kd 0.2902 0.3098 0.3529
+Ka 0 0 0
+Ks 0.275 0.275 0.275
+Ns 114.0
+Pm 0.700
+Pr 0.450
+d 1.0000
+illum 2
+
+newmtl gk_lantern_ring
+Kd 0.2902 0.3098 0.3529
+Ka 0 0 0
+Ks 0.275 0.275 0.275
+Ns 114.0
+Pm 0.700
+Pr 0.450
+d 1.0000
+illum 2
+
+newmtl gk_lantern_cap_2
+Kd 0.2902 0.3098 0.3529
+Ka 0 0 0
+Ks 0.275 0.275 0.275
+Ns 114.0
+Pm 0.700
+Pr 0.450
+d 1.0000
+illum 2
+
+newmtl gk_lantern_glass
+Kd 1.0000 0.8235 0.4784
+Ka 0 0 0
+Ks 0.400 0.400 0.400
+Ns 164.0
+Pm 0.000
+Pr 0.200
+Ke 1.0000 0.8235 0.4784
+d 1.0000
+illum 2
+# gamekit: emissive_strength=3.00
+
+newmtl gk_lantern_frame
+Kd 0.2902 0.3098 0.3529
+Ka 0 0 0
+Ks 0.275 0.275 0.275
+Ns 114.0
+Pm 0.700
+Pr 0.450
+d 1.0000
+illum 2
+
+newmtl gk_lantern_bottom
+Kd 0.2902 0.3098 0.3529
+Ka 0 0 0
+Ks 0.275 0.275 0.275
+Ns 114.0
+Pm 0.700
+Pr 0.450
+d 1.0000
+illum 2
+
+newmtl gk_fx_halo_2
+Kd 1.0000 0.8235 0.4784
+Ka 0 0 0
+Ks 0.350 0.350 0.350
+Ns 144.0
+Pm 0.000
+Pr 0.300
+Ke 1.0000 0.8235 0.4784
+d 0.1488
+Tr 0.8512
+illum 0
+# gamekit: fx double_sided emissive_strength=2.00

@@ -1,17 +1,22 @@
+# gamekit3d materials
 newmtl gk_mushroom_stem
 Kd 0.9490 0.9098 0.8353
 Ka 0 0 0
 Ks 0.100 0.100 0.100
 Ns 44.0
-d 1
+Pm 0.000
+Pr 0.800
+d 1.0000
 illum 2
 
 newmtl gk_mushroom_cap
-Kd 1.0000 0.3020 0.3686
+Kd 0.8784 0.4706 0.4157
 Ka 0 0 0
 Ks 0.200 0.200 0.200
 Ns 84.0
-d 1
+Pm 0.000
+Pr 0.600
+d 1.0000
 illum 2
 
 newmtl gk_mushroom_dots
@@ -19,5 +24,7 @@ Kd 1.0000 1.0000 1.0000
 Ka 0 0 0
 Ks 0.100 0.100 0.100
 Ns 44.0
-d 1
+Pm 0.000
+Pr 0.800
+d 1.0000
 illum 2

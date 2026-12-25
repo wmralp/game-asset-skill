@@ -1,0 +1,97 @@
+{
+ "genre": "cozy",
+ "title": "Cozy Village Starter Kit",
+ "out": "out/genres/cozy",
+ "format": ["glb", "obj"],
+ "shading": "flat",
+ "lod": true,
+ "unity": {
+  "pixels_per_unit": 100,
+  "glb": false,
+  "ground_texture": "grass",
+  "sky": "sky_sunset"
+ },
+ "models": [
+  {"prop": "cottage"},
+  {"prop": "cabin"},
+  {"prop": "well"},
+  {"prop": "campfire"},
+  {"prop": "lantern_post"},
+  {"prop": "bench"},
+  {"prop": "picket_fence"},
+  {"prop": "mailbox"},
+  {"prop": "garden_plot"},
+  {"prop": "bookshelf"},
+  {"prop": "bed"},
+  {"prop": "sofa"},
+  {"prop": "fireplace"},
+  {"prop": "flower_pot"},
+  {"prop": "scarecrow"},
+  {"prop": "wheelbarrow"},
+  {"prop": "tree_stump"},
+  {"prop": "tea_table"},
+  {"prop": "hanging_sign"},
+  {"prop": "bush"}
+ ],
+ "sprites": [
+  {"model": "cottage", "directions": 4, "size": 160, "name": "cottage_4dir"},
+  {"model": "campfire", "iso": true, "size": 192},
+  {"model": "bench", "iso": true, "size": 192}
+ ],
+ "textures": [
+  {"type": "grass", "size": 1024},
+  {"type": "planks", "size": 512},
+  {"type": "roof_tiles", "size": 512},
+  {"type": "moss_stone", "size": 512},
+  {"type": "fabric", "size": 512}
+ ],
+ "skybox": [
+  {"preset": "sunset", "name": "sky_sunset", "equirect": 1024}
+ ],
+ "art": [
+  {
+   "name": "cozy_village",
+   "preset": "golden_hour",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {"prop": "cottage", "at": [0, 0, 0]},
+    {"prop": "well", "at": [3.9, 0, 1.7], "rotate": 22},
+    {"prop": "bench", "at": [2.6, 0, -1.75], "rotate": -18},
+    {"prop": "lantern_post", "at": [-2.95, 0, 1.25]},
+    {"prop": "picket_fence", "at": [2.3, 0, 3.5], "rotate": 6},
+    {"prop": "picket_fence", "at": [4.25, 0, 3.3], "rotate": -6},
+    {"prop": "flower_pot", "at": [-1.55, 0, -1.75]},
+    {"prop": "bush", "at": [5.0, 0, -0.35], "scale": 1.15},
+    {"prop": "tree_stump", "at": [-2.3, 0, -2.3], "rotate": 40}
+   ]
+  },
+  {
+   "name": "cozy_campfire",
+   "preset": "dusk",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {"prop": "campfire", "at": [0, 0, 0]},
+    {"prop": "bench", "at": [-1.1, 0, 0.05], "rotate": 24},
+    {"prop": "tree_stump", "at": [0.3, 0, 0.85], "rotate": 70, "scale": 0.9},
+    {"prop": "lantern_post", "at": [1.5, 0, -0.5], "rotate": -15, "scale": 0.92},
+    {"prop": "bush", "at": [-1.65, 0, -1.1], "scale": 1.0}
+   ]
+  },
+  {
+   "name": "cozy_farm",
+   "preset": "golden_hour",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {"prop": "scarecrow", "at": [0.2, 0, -0.1]},
+    {"prop": "garden_plot", "at": [-1.55, 0, 0.3], "rotate": 8},
+    {"prop": "garden_plot", "at": [-1.55, 0, 2.05], "rotate": 4},
+    {"prop": "wheelbarrow", "at": [1.55, 0, 0.65], "rotate": -22},
+    {"prop": "picket_fence", "at": [1.1, 0, -1.25]},
+    {"prop": "flower_pot", "at": [1.05, 0, 1.65]}
+   ]
+  }
+ ]
+}

@@ -1,0 +1,154 @@
+# gamekit3d materials
+newmtl gk_foundation
+Kd 0.7216 0.6980 0.6510
+Ka 0 0 0
+Ks 0.050 0.050 0.050
+Ns 24.0
+Pm 0.000
+Pr 0.900
+d 1.0000
+illum 2
+
+newmtl gk_wall
+Kd 0.9647 0.9216 0.8471
+Ka 0 0 0
+Ks 0.075 0.075 0.075
+Ns 34.0
+Pm 0.000
+Pr 0.850
+d 1.0000
+illum 2
+
+newmtl gk_timber
+Kd 0.4784 0.3255 0.2196
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_roof
+Kd 0.8510 0.4667 0.3412
+Ka 0 0 0
+Ks 0.075 0.075 0.075
+Ns 34.0
+Pm 0.000
+Pr 0.850
+d 1.0000
+illum 2
+
+newmtl gk_roof_ridge
+Kd 0.8706 0.5686 0.4706
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_chimney
+Kd 0.7216 0.6980 0.6510
+Ka 0 0 0
+Ks 0.050 0.050 0.050
+Ns 24.0
+Pm 0.000
+Pr 0.900
+d 1.0000
+illum 2
+
+newmtl gk_chimney_cap
+Kd 0.7216 0.6980 0.6510
+Ka 0 0 0
+Ks 0.050 0.050 0.050
+Ns 24.0
+Pm 0.000
+Pr 0.900
+d 1.0000
+illum 2
+
+newmtl gk_door
+Kd 0.6784 0.4706 0.3255
+Ka 0 0 0
+Ks 0.200 0.200 0.200
+Ns 84.0
+Pm 0.000
+Pr 0.600
+d 1.0000
+illum 2
+
+newmtl gk_door_step
+Kd 0.7216 0.6980 0.6510
+Ka 0 0 0
+Ks 0.050 0.050 0.050
+Ns 24.0
+Pm 0.000
+Pr 0.900
+d 1.0000
+illum 2
+
+newmtl gk_window_frame
+Kd 0.4784 0.3255 0.2196
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_window_glass
+Kd 1.0000 0.8235 0.4784
+Ka 0 0 0
+Ks 0.400 0.400 0.400
+Ns 164.0
+Pm 0.000
+Pr 0.200
+Ke 1.0000 0.8235 0.4784
+d 1.0000
+illum 2
+# gamekit: emissive_strength=2.20
+
+newmtl gk_flower_box
+Kd 0.4784 0.3255 0.2196
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_flower_petal
+Kd 0.9490 0.6549 0.7216
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_flower_center
+Kd 0.9137 0.7059 0.2980
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+Ke 0.9137 0.7059 0.2980
+d 1.0000
+illum 2
+# gamekit: emissive_strength=1.10
+
+newmtl gk_flower_petal_2
+Kd 0.9686 0.8314 0.5333
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2

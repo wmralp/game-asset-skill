@@ -1,0 +1,194 @@
+# gamekit3d materials
+newmtl gk_hearth
+Kd 0.7216 0.6980 0.6510
+Ka 0 0 0
+Ks 0.040 0.040 0.040
+Ns 20.0
+Pm 0.000
+Pr 0.920
+d 1.0000
+illum 2
+
+newmtl gk_firebox_surround
+Kd 0.7412 0.7216 0.6784
+Ka 0 0 0
+Ks 0.050 0.050 0.050
+Ns 24.0
+Pm 0.000
+Pr 0.900
+d 1.0000
+illum 2
+
+newmtl gk_firebox_dark
+Kd 0.1059 0.1137 0.1490
+Ka 0 0 0
+Ks 0.025 0.025 0.025
+Ns 14.0
+Pm 0.000
+Pr 0.950
+d 1.0000
+illum 2
+
+newmtl gk_firebox_pillar
+Kd 0.7216 0.6980 0.6510
+Ka 0 0 0
+Ks 0.050 0.050 0.050
+Ns 24.0
+Pm 0.000
+Pr 0.900
+d 1.0000
+illum 2
+
+newmtl gk_firebox_lintel
+Kd 0.7216 0.6980 0.6510
+Ka 0 0 0
+Ks 0.050 0.050 0.050
+Ns 24.0
+Pm 0.000
+Pr 0.900
+d 1.0000
+illum 2
+
+newmtl gk_mantel
+Kd 0.7255 0.5098 0.3529
+Ka 0 0 0
+Ks 0.150 0.150 0.150
+Ns 64.0
+Pm 0.000
+Pr 0.700
+d 1.0000
+illum 2
+
+newmtl gk_chimney_breast
+Kd 0.7569 0.7373 0.6980
+Ka 0 0 0
+Ks 0.050 0.050 0.050
+Ns 24.0
+Pm 0.000
+Pr 0.900
+d 1.0000
+illum 2
+
+newmtl gk_fire_log
+Kd 0.4196 0.2902 0.2039
+Ka 0 0 0
+Ks 0.050 0.050 0.050
+Ns 24.0
+Pm 0.000
+Pr 0.900
+d 1.0000
+illum 2
+
+newmtl gk_fire_ember_2
+Kd 1.0000 0.4784 0.1804
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+Ke 1.0000 0.4784 0.1804
+d 1.0000
+illum 2
+# gamekit: emissive_strength=2.30
+
+newmtl gk_flame_outer
+Kd 1.0000 0.4784 0.1804
+Ka 0 0 0
+Ks 0.325 0.325 0.325
+Ns 134.0
+Pm 0.000
+Pr 0.350
+Ke 1.0000 0.4784 0.1804
+d 1.0000
+illum 2
+# gamekit: emissive_strength=2.60
+
+newmtl gk_flame_mid
+Kd 1.0000 0.8235 0.4784
+Ka 0 0 0
+Ks 0.325 0.325 0.325
+Ns 134.0
+Pm 0.000
+Pr 0.350
+Ke 1.0000 0.8235 0.4784
+d 1.0000
+illum 2
+# gamekit: emissive_strength=3.90
+
+newmtl gk_flame_core
+Kd 0.9647 0.9216 0.8471
+Ka 0 0 0
+Ks 0.325 0.325 0.325
+Ns 134.0
+Pm 0.000
+Pr 0.350
+Ke 0.9647 0.9216 0.8471
+d 1.0000
+illum 2
+# gamekit: emissive_strength=5.20
+
+newmtl gk_mantel_candle
+Kd 0.9490 0.8902 0.7765
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_flame_outer_2
+Kd 1.0000 0.4784 0.1804
+Ka 0 0 0
+Ks 0.325 0.325 0.325
+Ns 134.0
+Pm 0.000
+Pr 0.350
+Ke 1.0000 0.4784 0.1804
+d 1.0000
+illum 2
+# gamekit: emissive_strength=3.20
+
+newmtl gk_flame_mid_2
+Kd 1.0000 0.8235 0.4784
+Ka 0 0 0
+Ks 0.325 0.325 0.325
+Ns 134.0
+Pm 0.000
+Pr 0.350
+Ke 1.0000 0.8235 0.4784
+d 1.0000
+illum 2
+# gamekit: emissive_strength=4.80
+
+newmtl gk_flame_core_2
+Kd 0.9647 0.9216 0.8471
+Ka 0 0 0
+Ks 0.325 0.325 0.325
+Ns 134.0
+Pm 0.000
+Pr 0.350
+Ke 0.9647 0.9216 0.8471
+d 1.0000
+illum 2
+# gamekit: emissive_strength=6.40
+
+newmtl gk_mantel_clock
+Kd 0.4784 0.3255 0.2196
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_mantel_clock_face
+Kd 0.9647 0.9216 0.8471
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2

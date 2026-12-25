@@ -1,0 +1,80 @@
+# gamekit3d materials
+newmtl gk_mailbox_post
+Kd 0.4784 0.3255 0.2196
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_mailbox_base
+Kd 0.4784 0.3255 0.2196
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_mailbox_body
+Kd 0.8784 0.4706 0.4157
+Ka 0 0 0
+Ks 0.275 0.275 0.275
+Ns 114.0
+Pm 0.000
+Pr 0.450
+d 1.0000
+illum 2
+
+newmtl gk_mailbox_top
+Kd 0.8784 0.4706 0.4157
+Ka 0 0 0
+Ks 0.275 0.275 0.275
+Ns 114.0
+Pm 0.000
+Pr 0.450
+d 1.0000
+illum 2
+
+newmtl gk_mailbox_door
+Kd 0.8941 0.5765 0.5333
+Ka 0 0 0
+Ks 0.275 0.275 0.275
+Ns 114.0
+Pm 0.000
+Pr 0.450
+d 1.0000
+illum 2
+
+newmtl gk_mailbox_knob
+Kd 0.9137 0.7059 0.2980
+Ka 0 0 0
+Ks 0.350 0.350 0.350
+Ns 144.0
+Pm 0.900
+Pr 0.300
+d 1.0000
+illum 2
+
+newmtl gk_mailbox_flag_pole
+Kd 0.9137 0.7059 0.2980
+Ka 0 0 0
+Ks 0.350 0.350 0.350
+Ns 144.0
+Pm 0.900
+Pr 0.300
+d 1.0000
+illum 2
+
+newmtl gk_mailbox_flag
+Kd 0.9490 0.7608 0.1882
+Ka 0 0 0
+Ks 0.275 0.275 0.275
+Ns 114.0
+Pm 0.000
+Pr 0.450
+d 1.0000
+illum 2

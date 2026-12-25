@@ -1,0 +1,92 @@
+# gamekit3d materials
+newmtl gk_pot
+Kd 0.8510 0.4667 0.3412
+Ka 0 0 0
+Ks 0.060 0.060 0.060
+Ns 28.0
+Pm 0.000
+Pr 0.880
+d 1.0000
+illum 2
+
+newmtl gk_pot_soil
+Kd 0.4196 0.2902 0.2039
+Ka 0 0 0
+Ks 0.025 0.025 0.025
+Ns 14.0
+Pm 0.000
+Pr 0.950
+d 1.0000
+illum 2
+
+newmtl gk_plant_stem
+Kd 0.2471 0.4784 0.3216
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_plant_leaf
+Kd 0.4353 0.6824 0.4078
+Ka 0 0 0
+Ks 0.125 0.125 0.125
+Ns 54.0
+Pm 0.000
+Pr 0.750
+d 1.0000
+illum 2
+
+newmtl gk_plant_leaf_2
+Kd 0.5451 0.7373 0.5216
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_flower_stem
+Kd 0.2471 0.4784 0.3216
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_flower_petal
+Kd 0.9490 0.6549 0.7216
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_flower_center
+Kd 0.9137 0.7059 0.2980
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+Ke 0.9137 0.7059 0.2980
+d 1.0000
+illum 2
+# gamekit: emissive_strength=1.10
+
+newmtl gk_flower_petal_2
+Kd 0.9686 0.8314 0.5333
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2

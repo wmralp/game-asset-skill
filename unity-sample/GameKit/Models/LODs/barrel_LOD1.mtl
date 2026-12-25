@@ -1,0 +1,20 @@
+# gamekit3d materials
+newmtl gk_barrel_wood
+Kd 0.6588 0.4353 0.2392
+Ka 0 0 0
+Ks 0.100 0.100 0.100
+Ns 44.0
+Pm 0.000
+Pr 0.800
+d 1.0000
+illum 2
+
+newmtl gk_barrel_metal
+Kd 0.3686 0.3922 0.4392
+Ka 0 0 0
+Ks 0.300 0.300 0.300
+Ns 124.0
+Pm 0.800
+Pr 0.400
+d 1.0000
+illum 2

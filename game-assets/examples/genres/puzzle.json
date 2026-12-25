@@ -1,0 +1,103 @@
+{
+ "genre": "puzzle",
+ "title": "Puzzle & Logic Starter Kit",
+ "out": "out/genres/puzzle",
+ "format": ["glb", "obj"],
+ "shading": "flat",
+ "lod": true,
+ "unity": {
+  "pixels_per_unit": 100,
+  "glb": false,
+  "ground_texture": "floor_tiles",
+  "sky": "sky_puzzle"
+ },
+ "models": [
+  {"prop": "pressure_plate"},
+  {"prop": "pressure_plate", "name": "pressure_plate_pressed", "pressed": true},
+  {"prop": "big_button"},
+  {"prop": "goal_pad"},
+  {"prop": "weighted_cube"},
+  {"prop": "lever"},
+  {"prop": "lever", "name": "lever_on", "pulled": true},
+  {"prop": "gear"},
+  {"prop": "puzzle_lock"},
+  {"prop": "puzzle_door"},
+  {"prop": "laser_emitter"},
+  {"prop": "laser_receiver"},
+  {"prop": "mirror_pillar"},
+  {"prop": "ice_block"},
+  {"prop": "portal_ring"},
+  {"prop": "puzzle_key"},
+  {"prop": "tetromino", "name": "tetromino_t", "shape": "T", "color": "teal"},
+  {"prop": "tetromino", "name": "tetromino_l", "shape": "L", "color": "orange"},
+  {"prop": "tetromino", "name": "tetromino_s", "shape": "S", "color": "blue"},
+  {"prop": "tetromino", "name": "tetromino_o", "shape": "O", "color": "pink"},
+  {"prop": "tetromino", "name": "tetromino_i", "shape": "I", "color": "purple"},
+  {"prop": "magnet"},
+  {"prop": "pipe_tile", "name": "pipe_straight", "shape": "straight"},
+  {"prop": "pipe_tile", "name": "pipe_corner", "shape": "corner"},
+  {"prop": "pipe_tile", "name": "pipe_tee", "shape": "tee"},
+  {"prop": "puzzle_shape", "name": "shape_triangle", "shape": "triangle", "color": "gold"},
+  {"prop": "puzzle_shape", "name": "shape_star", "shape": "star", "color": "pink", "emissive": 0.5},
+  {"prop": "puzzle_shape", "name": "shape_hexagon", "shape": "hexagon", "color": "teal"}
+ ],
+ "sprites": [
+  {"model": "tetromino_t", "iso": true, "size": 192},
+  {"model": "puzzle_key", "iso": true, "size": 192},
+  {"model": "goal_pad", "iso": true, "size": 256}
+ ],
+ "textures": [
+  {"type": "floor_tiles", "size": 1024},
+  {"type": "metal_plate", "size": 512},
+  {"type": "concrete", "size": 512}
+ ],
+ "skybox": [
+  {"preset": "day", "name": "sky_puzzle", "equirect": 1024}
+ ],
+ "art": [
+  {
+   "name": "puzzle_chamber",
+   "preset": "puzzle_clean",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {"prop": "puzzle_door", "at": [0, 0, -1.5]},
+    {"prop": "pressure_plate", "at": [-1.55, 0, 0.2]},
+    {"prop": "big_button", "at": [1.55, 0, 0.2]},
+    {"prop": "weighted_cube", "at": [0.0, 0, 0.95], "rotate": 20},
+    {"prop": "lever", "at": [2.85, 0, -0.65], "rotate": -20},
+    {"prop": "puzzle_lock", "at": [-2.9, 0, -0.8], "rotate": 22}
+   ]
+  },
+  {
+   "name": "puzzle_lasers",
+   "preset": "puzzle_clean",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {"prop": "laser_emitter", "at": [-1.85, 0, -0.25], "rotate": 90},
+    {"prop": "laser_receiver", "at": [1.85, 0, -0.25], "rotate": -90},
+    {"prop": "mirror_pillar", "at": [0, 0, 0.35], "rotate": 35},
+    {"prop": "gear", "at": [-0.9, 0, 1.0], "rotate": 15},
+    {"prop": "portal_ring", "at": [2.95, 0, -1.15], "rotate": -18}
+   ]
+  },
+  {
+   "name": "puzzle_blocks",
+   "preset": "toybox",
+   "width": 960,
+   "height": 540,
+   "items": [
+    {"prop": "tetromino", "shape": "T", "color": "teal", "at": [-1.55, 0, -0.5], "rotate": 12, "scale": 1.15},
+    {"prop": "tetromino", "shape": "L", "color": "orange", "at": [-1.0, 0, 0.25], "rotate": -20, "scale": 1.15},
+    {"prop": "tetromino", "shape": "S", "color": "blue", "at": [-0.42, 0, -0.45], "rotate": 24, "scale": 1.15},
+    {"prop": "tetromino", "shape": "O", "color": "pink", "at": [0.18, 0, 0.24], "rotate": 8, "scale": 1.15},
+    {"prop": "tetromino", "shape": "I", "color": "purple", "at": [0.82, 0, -0.4], "rotate": 66, "scale": 1.15},
+    {"prop": "ice_block", "at": [1.6, 0, 0.26], "rotate": -12},
+    {"prop": "puzzle_shape", "shape": "star", "color": "pink", "emissive": 0.5, "at": [-0.12, 0, 0.92], "scale": 1.15},
+    {"prop": "puzzle_shape", "shape": "triangle", "color": "gold", "at": [0.7, 0, 0.88], "rotate": -10, "scale": 1.15},
+    {"prop": "weighted_cube", "at": [1.52, 0, 0.98], "rotate": 25}
+   ]
+  }
+ ]
+}

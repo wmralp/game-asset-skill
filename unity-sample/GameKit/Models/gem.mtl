@@ -1,0 +1,10 @@
+# gamekit3d materials
+newmtl gk_gem_blue
+Kd 0.5255 0.7059 0.8471
+Ka 0 0 0
+Ks 0.425 0.425 0.425
+Ns 174.0
+Pm 0.100
+Pr 0.150
+d 1.0000
+illum 2

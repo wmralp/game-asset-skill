@@ -2,12 +2,106 @@
 
 **🇹🇷 Türkçe** · [English below](#english)
 
-Claude'a, 2D ve 3D oyunlar için **özgün, tutarlı ve oyun motoruna hazır** assetler ürettiren bir skill.
-Tek bir palet ve tek bir ışık yönüyle çizdiği için bütün set aynı elden çıkmış gibi görünür.
+Claude'a 2D ve 3D oyunlar için **özgün, tutarlı, oyun motoruna hazır** assetler ürettiren bir skill.
+Tek bir palet, tek bir ışık yönü ve türüne göre ayarlanmış bir görünüm kullandığı için bütün set
+aynı elden çıkmış gibi görünür.
 
-![Örnek oyun ekranları](docs/demo-scenes.png)
+**2.0 yenilikleri:** 9 oyun türü için **160 hazır low-poly 3D prop**, kendi modellerini kurabileceğin
+`Kit` yapıcısı, emissive/FX modelleri (alev, hale, portal, neon), **14 ışık preset'li sinematik key-art
+renderer'ı**, 16 dikişsiz PBR doku seti, 9 prosedürel skybox, otomatik LOD'lar, sprite render'ları ve
+Unity'ye sürükle-bırak **`GameKit`** klasörü (prefab, LODGroup, collider, ışık, URP/HDRP/Built-in
+malzemeler, demo sahnesi).
+
+![9 türün 3D kitleri](docs/genres-overview.png)
 
 ## Neler üretir?
+
+### 3D — tür bazlı low-poly kitler
+
+![Showcase: Cozy Village](docs/showcase-village.png)
+
+*`examples/showcase.json` → 27 model, 16.738 üçgen, 6 doku seti, gün batımı skybox'ı ve 3 sinematik
+kare (`docs/showcase-village.png`, `showcase-hearth.png`, `showcase-farm.png`).*
+
+| Tür | Katalog prop'u | Başlangıç kiti modeli | Varsayılan palet | Işık preset'i | Skybox | Oynatma rehberi | Başlangıç spec'i |
+|---|---|---|---|---|---|---|---|
+| Classic (genel) | 14 | 18 | `candy` | `studio` | `day` | [classic.md](game-assets/references/genres/classic.md) | `examples/world3d.json` |
+| Cozy | 20 | 20 | `cozy` | `golden_hour` | `sunset` | [cozy.md](game-assets/references/genres/cozy.md) | `examples/genres/cozy.json` |
+| FPS | 19 | 19 | `fps` | `noon_tactical` | `day` | [fps.md](game-assets/references/genres/fps.md) | `examples/genres/fps.json` |
+| RPG / MMORPG | 21 | 23 | `rpg` | `epic` | `dusk` | [rpg.md](game-assets/references/genres/rpg.md) | `examples/genres/rpg.json` |
+| MOBA / Battle Royale | 17 | 21 | `moba` (BR: `br`) | `moba_arena` | `day` | [moba.md](game-assets/references/genres/moba.md) | `examples/genres/moba.json` |
+| Horror & Survival | 18 | 20 | `horror` (Survival: `survival`) | `horror` | `night` | [horror.md](game-assets/references/genres/horror.md) | `examples/genres/horror.json` |
+| Puzzle | 18 | 28 | `puzzle` | `puzzle_clean` | `day` | [puzzle.md](game-assets/references/genres/puzzle.md) | `examples/genres/puzzle.json` |
+| Rhythm | 17 | 18 | `rhythm` | `neon` | `night_city` | [rhythm.md](game-assets/references/genres/rhythm.md) | `examples/genres/rhythm.json` |
+| Party / Social Deduction | 16 | 18 | `party` | `party_bright` | `day` | [party.md](game-assets/references/genres/party.md) | `examples/genres/party.json` |
+
+Her türün rehberi; oyunun kamerasını, prop sözlüğünü (bütçe ve collider'larıyla), türü tür yapan
+sessiz kuralları, sahne kurma tariflerini ve teknik önerileri içerir. Tüm prop listesi:
+[prop-catalog.md](game-assets/references/prop-catalog.md).
+
+<details>
+<summary><b>160 propun tamamı — katalog sayfası (büyük görsel)</b></summary>
+
+![Prop kataloğu](docs/prop-catalog-overview.png)
+
+</details>
+
+| Tür | Örnekler |
+|---|---|
+| Low-poly modeller (`.glb` + `.obj/.mtl`) | 160 prop: ev, kulübe, kule, kuyu, kamp ateşi, fener, fıçı, sandık, kale, çeşme, tüfekler, barikat, drone, moba kulesi, nexus kristali, mezar taşı, `vault_door`, `ritual_altar`, `dead_tree`, tetromino, `pipe_tile`, lazer yayıcı, sahne truss'u, hoparlör, DJ masası, toplantı masası, oylama kabini, piñata, konfeti topu, jeton, elmas, yıldız, kalp... |
+| Kendi modelin | 15 primitif (kutu, silindir, koni, lathe, extrude, küre, kapsül, torus, tube, wedge, merdiven...), 7 outline yardımcısı ve `Kit` parça listesi |
+| Emissive & FX modelleri | parlayan pencere/göz/ekran/neon, 3 katmanlı alev (`add_flame`), hale (`add_halo`), portal/rün/ışın kartları (`k.fx`) — gerçek malzemelerle, her motorda çalışır |
+| Otomatik optimizasyon | vertex kaynaklı LOD1/LOD2 (küçük prop'lar otomatik atlanır), tekilleştirilmiş vertex'ler, mümkünse 16-bit indeksler, paylaşılan malzeme adları, `mode: "palette"` ile prop başına tek draw call |
+| Dikişsiz PBR dokular (16 set) | çim, kum, toprak, arnavut kaldırımı, tuğla, tahta, metal plaka, yer karosu, çatı kiremidi, ağaç kabuğu, yosunlu taş, beton, pas, kumaş, hex zemin, asfalt — albedo, normal, roughness, AO, height (+ `metal_plate` ve `rust` için metallic) |
+| Skybox (9 preset) | gündüz, gün batımı, gece, şeker, alacakaranlık, korku, gece şehri, neon, sabah; 2:1 equirect ve 6 yüzlü küp |
+| 3D'den sprite | izometrik karolar, 4/8 yönlü sprite sheet'ler, envanter ikonları (şeffaf, dış çizgili) |
+| Sinematik key art | 14 ışık preset'i (studio, golden_hour, cozy, neon, horror, epic, moonlight, dusk, noon_tactical, moba_arena, puzzle_clean, party_bright, night_city, toybox) + bloom, DOF, film greni, letterbox, parçacıklar, gölge, FX |
+
+Modeller Y yukarı, metre biriminde, pivotu tabanda ve önü +Z olacak şekilde üretilir; Godot, Unreal,
+Blender ve three.js `.glb`'yi doğrudan açar.
+
+![Sinematik preset'ler](docs/cinematic-presets.png)
+
+*Aynı kamp ateşi modeli, 14 sinematik preset ile — `docs/cinematic-presets.png`.*
+
+| | |
+|---|---|
+| ![Showcase ocak](docs/showcase-hearth.png) | ![Showcase çiftlik](docs/showcase-farm.png) |
+
+### 3D sinematik efektler ve key art
+
+- **Emissive malzemeler:** her parça `emissive`, `emissive_strength` (1.5-3), `alpha`, `unlit`,
+  `double_sided` taşıyabilir; GLB'de `KHR_materials_emissive_strength` ve `KHR_materials_unlit` olarak
+  dışa aktarılır, Unity'de HDR emission ve additive FX malzemesine dönüşür.
+- **Efekt modelleri:** `add_flame` (3 katmanlı alev), `add_halo` (çapraz ışık kartları), `k.fx` ile
+  portal, rün çemberi, ışın, neon, jump pad. Her prop'ta 1-2 parlama rengi kuralı.
+- **Key art:** `art` girdileri tek modelden, katalog prop'undan veya `items` ile dizilmiş bir sahneden
+  kamera, bloom, alan derinliği, gren, letterbox, zemin ve parçacık ayarlarıyla 1280×720 (veya
+  istediğin boyutta) kare üretir — GPU, Blender veya harici araç gerekmez.
+
+### Unity'de kullanım (ek paket gerekmez)
+
+1. 3D spec'e `"unity": {"pixels_per_unit": 100, "ground_texture": "grass", "sky": "sky_sunset"}` ekle
+   (tüm tür başlangıç spec'lerinde hazır) ya da Claude'a "Unity için hazırla" de. Çıktıda
+   `unity/GameKit/` klasörü oluşur.
+2. `GameKit` klasörünü Unity projendeki `Assets/` içine sürükle.
+3. Unity kurulumu kendisi yapar: Built-in, URP veya HDRP'ye uygun malzemeler (opak, HDR emissive,
+   cam, additive FX), `GameKit/Prefabs` içinde **LODGroup'lu, collider'lı prefab'lar**, toplanabilirler
+   için tetikleyici collider + `GameKitPickup` (dönme/zıplama), ışık veren prop'lar (kamp ateşi,
+   fener, şömine, neon...) için çocuk Point Light + `GameKitPulse` (titresim), doku seti
+   malzemeleri (`<doku>_mat`), skybox malzemesi (`<sky>_skybox`), sprite, doku ve model import
+   ayarları.
+4. Hepsini görmek için **Tools > GameKit > Create Demo Scene**; yeniden kurmak için
+   **Tools > GameKit > Setup Assets**.
+
+Hemen denemek için repodaki **`unity-sample/GameKit`** klasörünü doğrudan `Assets/` içine
+sürükleyebilirsin: 24 model (13.368 üçgen, 38 LOD mesh'i), 4 doku seti (512 px), gün batımı skybox'ı,
+3 sprite, 161 malzeme (147 lit, 12 emissive, 2 additive FX), 3 ışıklı prop, 153 dosya, ~7.6 MB.
+Örnek kit, repo kökünden `python3 game-assets/scripts/check_assets.py unity-sample --quiet`
+kontrolünden 0 hata / 0 uyarı ile geçer. Ayrıntılar:
+[unity-guide.md](game-assets/references/unity-guide.md).
+
+### Çıktılar (2D)
 
 | Tür | Örnekler |
 |---|---|
@@ -20,41 +114,10 @@ Tek bir palet ve tek bir ışık yönüyle çizdiği için bütün set aynı eld
 | Piksel sanat | metin ızgarasından sprite, otomatik dış çizgi ve gölge |
 | Uygulama ikonu | Play Store 512, Android mipmap + adaptive, iOS boyutları |
 
-### 3D
-
-![3D modeller, dokular ve skybox](docs/3d-preview.png)
-
-| Tür | Örnekler |
-|---|---|
-| Low-poly modeller (`.glb` + `.obj/.mtl`) | blok, mücevher, jeton, yıldız, kalp, sandık, kasa, fıçı, kaya, çam ve yuvarlak ağaç, mantar, çit, altıgen/kare zemin karosu, birden çok modelden sahne |
-| Kendi modelin | kutu, silindir, koni, küre, döndürme (lathe) ve 2D şekilden ekstrüzyonla yeni modeller |
-| Dikişsiz PBR dokular | çim, kum, toprak, arnavut kaldırımı, tuğla, tahta, metal plaka, yer karosu; albedo, normal, roughness, AO, height |
-| Skybox | gündüz, gün batımı, gece, şeker; 2:1 panorama ve 6 yüzlü küp |
-| 3D'den sprite | izometrik karolar, 8 yönlü sprite sheet, envanter ikonları |
-
-Modeller Y yukarı, metre biriminde ve pivotu tabanda olacak şekilde üretilir; Godot, Unreal, Blender
-ve three.js `.glb`'yi doğrudan açar.
-
-#### Unity'de kullanım (ek paket gerekmez)
-1. 3D spec'e `"unity": {"pixels_per_unit": 100}` ekle (örnek: `examples/world3d.json`) ya da Claude'a
-   "Unity için hazırla" de. Çıktıda `unity/GameKit/` klasörü oluşur.
-2. `GameKit` klasörünü Unity projendeki `Assets/` içine sürükle.
-3. Unity kurulumu kendisi yapar: Built-in, URP veya HDRP'ye uygun malzemeler, `GameKit/Prefabs` içinde
-   çarpışma kutulu hazır prefab'lar, doku/sprite/skybox ayarları. Toplanabilirler (jeton, mücevher,
-   yıldız, kalp) tetikleyici collider ve dönen/zıplayan küçük bir script ile gelir.
-4. Hepsini görmek için **Tools > GameKit > Create Demo Scene**. Yeniden kurmak için
-   **Tools > GameKit > Setup Assets**.
-
-Hemen denemek istersen repodaki `unity-sample/GameKit` klasörünü doğrudan `Assets/` içine sürükleyebilirsin
-(14 model, 2 doku, 1 skybox, 8 yönlü sandık sprite'ı).
-Örnek dosyaların hepsi Khronos glTF Validator'dan hatasız geçti. Ayrıntılar:
-`game-assets/references/3d-guide.md`.
-
-### Çıktılar (2D)
-
 Çıktılar: `@1x/@2x/@3x` PNG, Android `drawable-*dpi`, atlas (`atlas.png` + TexturePacker JSON),
 animasyon sheet'leri, `manifest.json` ve koyu/açık zeminde önizleme. Unity, Godot, Phaser/Pixi,
-Flutter, Android ve iOS için içe aktarma notları `game-assets/references/engine-export.md` içinde.
+Flutter, Android ve iOS için içe aktarma notları
+[engine-export.md](game-assets/references/engine-export.md) içinde.
 
 ![Bulmaca kiti önizlemesi](docs/puzzle-kit-preview.png)
 
@@ -82,48 +145,95 @@ Claude'a normal şekilde iste, skill kendiliğinden devreye girer:
 > "Blok bulmaca oyunum için 8 renkli blok, jeton, kalp ve yıldız ikonları, OYNA ve TEKRAR butonları,
 > oyun bitti paneli ve dikey arka plan yap. Unity için @1x/@2x/@3x olsun."
 
-> "Neon temalı bir arcade oyunu için yuvarlak toplar ve UI seti üret, Phaser atlası da çıkar."
-
-> "16x16 piksel sanat bir slime karakteri ve 4 kare yürüme animasyonu."
-
 > "Godot'daki 3D platform oyunum için low-poly ağaç, kaya, sandık ve jeton modelleri, çim ve taş dokuları,
 > bir de gün batımı skybox'ı hazırla."
+
+> "Cozy bir çiftlik oyunu için 20 prop'luk bir başlangıç kiti hazırla: ev, kuyu, kamp ateşi, bank,
+> çit, tarla, ağaçlar... Altın saat ışığında 3 sinematik tanıtım görseli ve Unity için hazır GameKit
+> klasörü olsun."
+
+> "Nişancı FPS'im için siper, kasa, varil, drone, tüfek ve taret modelleri; beton ve metal doku setleri
+> ile sert bir gündüz ışığı istiyorum."
+
+> "MOBA oyunum için mavi/kırmızı takım kuleleri, nexus kristali, lane döşemeleri ve orman prop'ları
+> üret; kuş bakışından okunaklı olsun."
+
+> "Korku oyunum için mezarlık kiti: mezarlar, anıt mezar, ölü ağaç, mumlar, ritüel sunağı; sisli gece
+> atmosferi ve ürkütücü key art."
 
 > "Bu sandık modelini izometrik oyunum için 8 yönden sprite'a çevir."
 
 Elle çalıştırmak istersen:
+
 ```bash
 cd game-assets
-python3 scripts/make_assets.py examples/puzzle_kit.json --out out/kit   # bütün seti üret
+python3 scripts/make_assets.py examples/puzzle_kit.json --out out/kit   # bütün 2D seti üret
 python3 scripts/check_assets.py out/kit                                 # kalite kontrolü
 python3 examples/demo_scene.py out/demo.png candy                      # örnek oyun ekranı
-python3 scripts/make_3d.py examples/world3d.json --out out/world3d      # 3D modeller, dokular, skybox
+python3 scripts/make_3d.py examples/world3d.json --out out/world3d     # klasik 3D kit (eski örnek)
+python3 scripts/make_3d.py examples/genres/cozy.json                   # tam cozy başlangıç kiti
+python3 scripts/make_3d.py examples/showcase.json                      # 27 modelli tanıtım kiti
+python3 scripts/make_3d.py --list                                      # 160 prop, türe göre
+python3 scripts/make_3d.py --presets                                   # 14 sinematik preset + takma adlar
+python3 scripts/make_3d.py examples/genres/fps.json --only fps_rifle --no-art --no-unity
 ```
-Spec dosyasının tüm seçenekleri: `game-assets/references/spec-format.md`.
-Kendi paletini `game-assets/references/palettes.json` içine ekleyebilirsin.
+
+Spec dosyasının tüm seçenekleri: [spec-format.md](game-assets/references/spec-format.md).
+Kendi paletini [palettes.json](game-assets/references/palettes.json) içine ekleyebilirsin.
+3D API ve kurallar: [3d-guide.md](game-assets/references/3d-guide.md) · süreç:
+[design-process.md](game-assets/references/design-process.md) · key art:
+[cinematic.md](game-assets/references/cinematic.md) · optimizasyon:
+[optimization.md](game-assets/references/optimization.md).
 
 ## Klasör yapısı
+
 ```
-game-assets/                 ← skill klasörünün kendisi (yüklenecek olan bu)
-  SKILL.md                   ← Claude'un talimatları
-  scripts/gamekit/           ← çizim kütüphanesi (Pillow + numpy)
-  scripts/make_assets.py     ← JSON'dan toplu üretim
-  scripts/check_assets.py    ← kırpılma, boyut uyumu vb. kontroller
-  scripts/svg_to_png.py      ← SVG → PNG
-  scripts/gamekit3d/         ← 3D kütüphanesi (mesh, modeller, glb/obj, doku, skybox, renderer)
-  scripts/make_3d.py         ← JSON'dan 3D üretim
-  assets/unity/              ← Unity editör betiği (otomatik kurulum) ve pickup betiği
-  references/                ← sanat yönü, motor dışa aktarma, palet, SVG rehberi
-  examples/                  ← örnek spec'ler ve demo ekran
-unity-sample/GameKit/        ← Unity'ye doğrudan sürüklenebilir hazır örnek
-docs/                        ← README görselleri
+game-assets/                     ← skill klasörünün kendisi (yüklenecek olan bu)
+  SKILL.md                       ← Claude'un talimatları (2D + 3D)
+  scripts/gamekit/               ← 2D çizim kütüphanesi (Pillow + numpy)
+  scripts/make_assets.py         ← 2D: JSON'dan toplu üretim
+  scripts/make_3d.py             ← 3D: modeller, LOD, sprite, doku, skybox, key art, Unity
+  scripts/check_assets.py        ← 2D + 3D kalite kontrolleri (kırpılma, dikiş, bütçe, LOD, manifest...)
+  scripts/svg_to_png.py          ← SVG → PNG
+  scripts/gamekit3d/             ← 3D kütüphanesi:
+    mesh.py                      ←   primitifler, Material, Mesh, outline'lar
+    props.py + props_<tür>.py    ←   Kit, FX yardımcıları, 160 prop (9 tür)
+    catalog.py                   ←   tür varsayılanları, bütçeler, collider'lar, meta
+    export3d.py                  ←   GLB / OBJ yazıcı, LOD, palette modu, temizleme
+    render.py                    ←   önizleme / izometrik / turntable sprite renderer
+    textures.py                  ←   16 PBR doku seti + 9 skybox preset'i
+    cinematic.py                 ←   sinematik key-art renderer'ı (14 preset)
+    unity.py                     ←   Unity "GameKit" klasörü dışa aktarıcı
+  assets/unity/                  ← GameKitImporter.cs (editör) + GameKitPickup.cs + GameKitPulse.cs
+  references/                    ← 3d-guide, cinematic, optimization, unity-guide, design-process,
+                                   art-direction, engine-export, spec-format, prop-catalog, svg-guide,
+                                   palettes.json, genres/<tür>.md (9 rehber + README)
+  examples/                      ← puzzle_kit.json, neon_arcade.json, demo_scene.py, world3d.json,
+                                   showcase.json, genres/<tür>.json (8 tam kit)
+unity-sample/GameKit/            ← Unity'ye doğrudan sürüklenebilir hazır örnek (24 model)
+docs/                            ← README görselleri ve tür galerisi
 ```
+
+## Doğrulama
+
+- 8 tür başlangıç kiti + showcase + `world3d`: `check_assets.py` → **0 hata, 0 uyarı**.
+- 194 örnek GLB (showcase, 8 tür, `world3d`) Khronos glTF Validator'dan **0 hata / 0 uyarı** ile geçti.
+- Unity C# betikleri (importer + runtime) Unity API stub'larına karşı `dotnet build` ile 0 hata,
+  0 uyarı derlendi. (Bu ortamda Unity editörü çalıştırılmadı; Unity içi davranış
+  [unity-guide.md](game-assets/references/unity-guide.md) içinde ve `GameKit/README_UNITY.txt`'de
+  anlatıldığı gibidir.)
+- 2D örnekleri (`puzzle_kit.json`, `neon_arcade.json`, `demo_scene.py`) ve eski `world3d.json` spec'i
+  geriye dönük uyumlu çalışır.
 
 ## Özgünlük
-Skill yalnızca özgün görsel üretir. Belirli bir oyunun karakterlerini, logosunu, maskotunu
-veya arayüzünü kopyalamaz; böyle bir istek gelirse aynı türde özgün bir tasarım önerir.
+
+Skill yalnızca özgün görsel üretir. Belirli bir oyunun karakterlerini, logosunu, maskotunu,
+binalarını, silahlarını veya arayüzünü kopyalamaz; böyle bir istek gelirse aynı türde özgün bir
+tasarım önerir. Katalogdaki prop'lar jenerik tür sözlüğüdür (ev, kule, sandık, mezar taşı, tetromino,
+hoparlör...), hiçbir oyunun veya markanın öğesi değildir.
 
 ## Lisans
+
 `LICENSE` dosyası şu an yer tutucu. Yayınlamadan önce bir lisans seç (ör. MIT, Apache-2.0).
 Metinlerde kullanılan yazı tipi sistemden alınır; oyununa font gömeceksen fontun lisansına bak
 (Inter, Nunito, Baloo 2, Fredoka OFL lisanslıdır).
@@ -132,25 +242,77 @@ Metinlerde kullanılan yazı tipi sistemden alınır; oyununa font gömeceksen f
 
 ## English
 
-A Claude skill that makes **original, consistent, engine-ready 2D and 3D game assets**. 2D: puzzle
-blocks and tiles, boards, collectible icons, UI kits (buttons with pressed/disabled states, panels,
-bars, toggles, glyphs), backgrounds, particle/FX sprites and sheets, pixel-art sprites and app
-icons. 3D: low-poly props as glTF (.glb) and OBJ, custom models from primitives, seamless PBR
-texture sets, skyboxes (equirect + cube), and models rendered to isometric / 8-direction sprites.
-Everything shares one palette and one light direction, is drawn supersampled for clean edges, and
-is exported at @1x/@2x/@3x or Android densities with atlases (TexturePacker JSON Hash), animation
-sheets, a manifest and a dark/light preview.
+A Claude skill that makes **original, consistent, engine-ready 2D and 3D game assets** with nothing
+but Pillow + numpy.
+
+**2D:** puzzle blocks and tiles, boards, collectible icons, UI kits (buttons with pressed/disabled
+states, panels, bars, toggles, glyphs), backgrounds, particle/FX sprites and sheets, pixel-art
+sprites and app icons — exported at @1x/@2x/@3x or Android densities with atlases (TexturePacker
+JSON Hash), animation sheets, a manifest and a dark/light preview.
+
+**3D (2.0):** 160 original low-poly props across **9 genres** — cozy, FPS, RPG, MOBA / battle
+royale, horror & survival, puzzle, rhythm, party / social deduction and classic — plus custom
+models from 15 primitives and a `Kit` builder, emissive/FX models (flames, halos, portals, runes,
+neon), optimized `.glb` / `.obj` export with automatic LODs, 16 seamless PBR texture sets,
+9 procedural skyboxes, sprite renders, **cinematic key art with 14 lighting presets**, and a
+drop-in **Unity `GameKit`** folder (Built-in/URP/HDRP materials, prefabs with LODGroups and
+colliders, pickup/flicker scripts, skybox and demo scene).
+
+![Genre starter kits](docs/genres-overview.png)
+
+| Genre | Catalog props | Starter-kit models | Default palette | Preset | Skybox | Playbook | Starter spec |
+|---|---|---|---|---|---|---|---|
+| Classic | 14 | 18 | `candy` | `studio` | `day` | [classic.md](game-assets/references/genres/classic.md) | `examples/world3d.json` |
+| Cozy | 20 | 20 | `cozy` | `golden_hour` | `sunset` | [cozy.md](game-assets/references/genres/cozy.md) | `examples/genres/cozy.json` |
+| FPS | 19 | 19 | `fps` | `noon_tactical` | `day` | [fps.md](game-assets/references/genres/fps.md) | `examples/genres/fps.json` |
+| RPG / MMORPG | 21 | 23 | `rpg` | `epic` | `dusk` | [rpg.md](game-assets/references/genres/rpg.md) | `examples/genres/rpg.json` |
+| MOBA / Battle Royale | 17 | 21 | `moba` (BR: `br`) | `moba_arena` | `day` | [moba.md](game-assets/references/genres/moba.md) | `examples/genres/moba.json` |
+| Horror & Survival | 18 | 20 | `horror` (Survival: `survival`) | `horror` | `night` | [horror.md](game-assets/references/genres/horror.md) | `examples/genres/horror.json` |
+| Puzzle | 18 | 28 | `puzzle` | `puzzle_clean` | `day` | [puzzle.md](game-assets/references/genres/puzzle.md) | `examples/genres/puzzle.json` |
+| Rhythm | 17 | 18 | `rhythm` | `neon` | `night_city` | [rhythm.md](game-assets/references/genres/rhythm.md) | `examples/genres/rhythm.json` |
+| Party / Social Deduction | 16 | 18 | `party` | `party_bright` | `day` | [party.md](game-assets/references/genres/party.md) | `examples/genres/party.json` |
+
+![Cinematic presets](docs/cinematic-presets.png)
 
 **Install:** Python 3.9+ with Pillow and numpy. Claude Code: copy `game-assets/` into
 `~/.claude/skills/` (or a project's `.claude/skills/`). Claude.ai / desktop app: zip the
 `game-assets` folder and upload it in Settings → Skills.
 
-**Use:** just ask Claude for game art ("make a candy-style UI kit and 8 block colours for my
-puzzle game, Godot export"). Or run `scripts/make_assets.py examples/puzzle_kit.json` yourself and
-check results with `scripts/check_assets.py`; for 3D run `scripts/make_3d.py examples/world3d.json`.
-**Unity:** the 3D example also writes `unity/GameKit/`; drag it into `Assets/` and an editor script
-creates Built-in/URP/HDRP materials, prefabs with colliders and a demo scene (Tools > GameKit).
-Engine notes: `references/engine-export.md` and `references/3d-guide.md`.
+**Use:** just ask Claude for game art ("make a cozy farm starter kit with key art and a Unity
+folder", "a graveyard horror kit", "8 block colours for my puzzle game, Godot export"). Or run it
+yourself:
+
+```bash
+cd game-assets
+python3 scripts/make_assets.py examples/puzzle_kit.json --out out/kit     # 2D set
+python3 scripts/make_3d.py examples/genres/cozy.json                     # full 3D starter kit
+python3 scripts/make_3d.py examples/showcase.json                        # 27-model showcase
+python3 scripts/make_3d.py --list                                        # all 160 props
+python3 scripts/make_3d.py --presets                                     # 14 cinematic presets
+python3 scripts/check_assets.py out/cozy --quiet                         # quality checks
+```
+
+**Unity:** every starter spec writes `unity/GameKit/`. Drag `GameKit` into `Assets/` — Unity builds
+materials, prefabs (LODGroup, collider, light + `GameKitPulse`, pickup trigger + `GameKitPickup`),
+texture-set materials and a skybox material automatically; **Tools > GameKit > Create Demo Scene**
+shows everything, **Setup Assets** re-runs the setup. `unity-sample/GameKit` is a finished 24-model
+sample to try immediately. Guide: [unity-guide.md](game-assets/references/unity-guide.md).
+
+**Docs:** [SKILL.md](game-assets/SKILL.md) · [3d-guide.md](game-assets/references/3d-guide.md) ·
+[design-process.md](game-assets/references/design-process.md) ·
+[cinematic.md](game-assets/references/cinematic.md) ·
+[optimization.md](game-assets/references/optimization.md) ·
+[unity-guide.md](game-assets/references/unity-guide.md) ·
+[engine-export.md](game-assets/references/engine-export.md) ·
+[spec-format.md](game-assets/references/spec-format.md) ·
+[art-direction.md](game-assets/references/art-direction.md) ·
+[prop-catalog.md](game-assets/references/prop-catalog.md) ·
+[genres/](game-assets/references/genres/README.md).
+
+**Verification:** all 8 genre starter kits, the showcase and the legacy `world3d` spec pass
+`check_assets.py` with 0 errors / 0 warnings; 194 example GLBs pass the Khronos glTF Validator with
+0 issues; the Unity C# scripts compile with 0 errors / 0 warnings against Unity API stubs (Unity
+itself was not run in the build environment).
 
 The skill only creates original art and will not copy existing games, characters or brands.
 License: placeholder - choose one before publishing.
