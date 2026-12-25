@@ -266,9 +266,8 @@ def quest_board(palette=None, wood="wood", board="parchment", roof="wood_dark", 
     for sx in (-1, 1):
         k.box("board_frame_side", roof, 0.1, 1.24, 0.13, at=(sx * 0.84, 0.72, 0), bevel=0.02)
     # little roof ridge along X
-    for s in (-1, 1):
-        k.box("board_roof", roof, 2.1, 0.055, 0.42, at=(0, 2.1, s * 0.16), rot=("x", s * 32), bevel=0.02, roughness=0.8)
-    k.box("board_ridge", k.shade(k.col(roof), -0.12), 2.14, 0.06, 0.12, at=(0, 2.2, 0), bevel=0.02)
+    k.gable("board_roof", roof, 2.3, 2.0, 0.34, 2.1, thick=0.055, along="x", eave=0.03,
+            ridge=k.shade(k.col(roof), -0.12), roughness=0.8)
     # pinned notes (slightly rotated, with text lines and pins)
     notes = ((-0.5, 1.42, 0.3, 0.36, 6, 0), (0.05, 1.45, 0.26, 0.3, -4, 1), (0.52, 1.38, 0.28, 0.34, 5, 2),
              (-0.42, 0.98, 0.3, 0.26, -5, 3), (0.12, 0.96, 0.26, 0.24, 3, 0), (0.58, 0.97, 0.24, 0.28, -7, 1))

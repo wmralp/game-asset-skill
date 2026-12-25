@@ -31,6 +31,7 @@ namespace GameKit.Editor
         public string emissive; public float emissive_strength = 1f; public float alpha = 1f;
         public bool unlit; public bool double_sided; public string kind;   // lit | emissive | glass | fx | painted
         public string texture; public bool paint_unlit;                    // painted: baked atlas next to the model
+        public float blade_height;                                         // grass: tallest blade (m)
     }
     [Serializable] public class GKLod { public string file; public float ratio; public int triangles; }
     [Serializable] public class GKLight { public string color; public float intensity = 1.2f; public float range = 5f; public bool flicker; }
@@ -437,6 +438,41 @@ namespace GameKit.Editor
             ClearEmission(mat);
         }
 
+        // Interactive grass: install the GameKit/Grass shader written for this project's pipeline.
+        // Both versions ship as .txt templates so the one that does not fit never compiles.
+        static Shader GrassShader(string root, Pipeline pipe)
+        {
+            var existing = Shader.Find("GameKit/Grass");
+            string want = pipe == Pipeline.URP ? "GameKitGrass_URP.shader.txt" : (pipe == Pipeline.BuiltIn ? "GameKitGrass_BuiltIn.shader.txt" : null);
+            if (want == null)
+            {
+                Debug.LogWarning("GameKit: interactive grass needs the Built-in pipeline or URP; HDRP gets plain lit grass.");
+                return null;
+            }
+            string src = root + "/Editor/ShaderTemplates/" + want;
+            string dst = root + "/Shaders/GameKitGrass.shader";
+            if (!File.Exists(src)) return existing;
+            EnsureFolder(root, "Shaders");
+            string text = File.ReadAllText(src);
+            if (!File.Exists(dst) || File.ReadAllText(dst) != text)
+            {
+                File.WriteAllText(dst, text);
+                AssetDatabase.ImportAsset(dst, ImportAssetOptions.ForceUpdate);
+            }
+            var sh = AssetDatabase.LoadAssetAtPath<Shader>(dst);
+            return sh != null ? sh : Shader.Find("GameKit/Grass");
+        }
+
+        static void ConfigureGrass(Material mat, GKMaterial gm)
+        {
+            Color c = Hex(gm.color);
+            float h, sat, v;
+            Color.RGBToHSV(c, out h, out sat, out v);
+            mat.SetColor("_BaseColor", Color.HSVToRGB(h, Mathf.Clamp01(sat * 1.05f), v * 0.62f));
+            mat.SetColor("_TipColor", Color.HSVToRGB(h, Mathf.Clamp01(sat * 0.9f), Mathf.Clamp01(v * 1.18f)));
+            mat.SetFloat("_BladeHeight", gm.blade_height > 0.01f ? gm.blade_height : 0.5f);
+        }
+
         static Material GetOrCreate(string path, Shader shader)
         {
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -505,9 +541,12 @@ namespace GameKit.Editor
                         var ps = PaintShader(pipe);
                         if (ps != null) sh = ps;
                     }
+                    Shader grass = kind == "grass" ? GrassShader(root, pipe) : null;
+                    if (grass != null) sh = grass;
                     var mat = GetOrCreate(root + "/Materials/" + gm.name + ".mat", sh);
                     if (kind == "painted") ConfigurePainted(mat, pipe, gm, root);
-                    else ConfigureMaterial(mat, pipe, gm, kind, alpha, estr);
+                    else if (grass != null) ConfigureGrass(mat, gm);
+                    else ConfigureMaterial(mat, pipe, gm, kind == "grass" ? "lit" : kind, alpha, estr);
                     EditorUtility.SetDirty(mat);
                     mats[gm.name] = mat;
                 }
@@ -708,6 +747,10 @@ namespace GameKit.Editor
                 l.transform.rotation = Quaternion.Euler(46f, -28f, 0f);
                 l.color = new Color(1f, 0.95f, 0.88f);
                 l.intensity = 1.15f;
+                // the sun follows the clock: change Time Of Day on the light to move the shadows
+                var sunCtl = l.gameObject.GetComponent<GameKit.GameKitSun>() ?? l.gameObject.AddComponent<GameKit.GameKitSun>();
+                sunCtl.timeOfDay = 16.5f;
+                sunCtl.Apply();
             }
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.62f, 0.70f, 0.84f);
@@ -730,6 +773,20 @@ namespace GameKit.Editor
                 float x = (c - (inRow - 1) * 0.5f) * cell;
                 go.transform.position = new Vector3(x, 0f, r * rowGap);
                 maxH = Mathf.Max(maxH, ordered[i].height_m);
+                if (ordered[i].name.StartsWith("grass_patch"))
+                {
+                    // a little walker that tramples the grass in Play mode
+                    var walker = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                    walker.name = "Grass Bender Demo";
+                    walker.transform.localScale = new Vector3(0.35f, 0.45f, 0.35f);
+                    walker.transform.position = go.transform.position + new Vector3(0f, 0.45f, 0f);
+                    var col = walker.GetComponent<Collider>();
+                    if (col != null) UnityEngine.Object.DestroyImmediate(col);
+                    var bender = walker.AddComponent<GameKit.GameKitGrassBender>();
+                    bender.footOffset = -0.45f;
+                    bender.radius = 0.45f;
+                    bender.demoCircleRadius = 0.6f;
+                }
             }
 
             // ground plane with the first exported texture set (or a neutral lit material)

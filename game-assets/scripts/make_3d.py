@@ -27,12 +27,15 @@ from gamekit import Palette, export as E2  # noqa: E402
 from gamekit3d import catalog as CAT, export3d as X, render as R, textures as T, cinematic as C  # noqa: E402
 from gamekit3d import unity as U  # noqa: E402
 from gamekit3d import painted as PT  # noqa: E402
+from gamekit3d import characters as CH  # noqa: E402
 from gamekit3d.mesh import merge  # noqa: E402
 
 GENERATOR = "gamekit3d 2.1"
 RESERVED = {"prop", "name", "at", "rotate", "scale", "items", "lod", "preview", "style", "atlas", "wonky", "seed_paint"}
 PAINT_KEYS = {"atlas", "bands", "edge_scale", "unlit", "wonky", "saturation", "ground_dark"}
-ART_KEYS = {"name", "model", "prop", "items", "preset", "width", "height"}
+ART_KEYS = {"name", "model", "prop", "items", "preset", "width", "height", "clip", "atlas", "pose", "pose_t"}
+CHAR_KEYS = {"archetype", "body", "build", "style", "height", "skin", "hair", "hair_color", "beard", "eye_color",
+             "colors", "helmet", "cape", "hood", "held", "quality", "seed", "anims"}
 
 
 def _prop_fn(name, where=""):
@@ -140,6 +143,7 @@ def main():
     ap.add_argument("--no-preview", action="store_true", help="skip contact sheet previews (faster)")
     ap.add_argument("--no-unity", action="store_true", help="skip the Unity GameKit folder even if the spec asks for it")
     ap.add_argument("--style", choices=["flat", "painted"], help="override the spec style: flat low-poly or hand-painted")
+    ap.add_argument("--quality", choices=sorted(C.QUALITY), help="image and character quality: draft (fast) .. ultra (best, slow)")
     a = ap.parse_args()
     if a.presets:
         _print_presets()
@@ -165,6 +169,9 @@ def main():
     want_preview = spec.get("preview", True) and not a.no_preview
     want_art = (not a.no_art) and bool(spec.get("art"))
     want_lods = bool(spec.get("lod", False))
+    gquality = a.quality or spec.get("quality") or "standard"
+    if gquality not in C.QUALITY:
+        raise SystemExit("unknown quality %r - choose from %s" % (gquality, ", ".join(C.QUALITY)))
     only = set(x.strip() for x in a.only.split(",") if x.strip()) if a.only else None
     gstyle = a.style or spec.get("style") or gdef.get("style") or "flat"
     paint_opt = spec.get("painted", {})
@@ -173,7 +180,7 @@ def main():
         raise SystemExit("unknown \"painted\" option(s) %s - choose from %s" % (", ".join(sorted(bad)), ", ".join(sorted(PAINT_KEYS))))
     manifest = {"generator": GENERATOR, "title": spec.get("title", ""), "genre": genre, "palette": pal.name,
                 "style": a.style or spec.get("style") or gdef.get("style") or "flat",
-                "models": [], "sprites": [], "textures": [], "skyboxes": [], "art": []}
+                "quality": gquality, "models": [], "characters": [], "sprites": [], "textures": [], "skyboxes": [], "art": []}
     previews, models, kinds, metas, lods_out, model_files = [], {}, {}, {}, {}, {}
     tex_maps, sprite_imgs, sky_imgs = {}, [], {}
 
@@ -231,6 +238,59 @@ def main():
             previews.append(R.render(m, 320, outline=None if X.has_texture(m) else "#000000"))
         print("  model %-18s %5d tris  %3d mats  %s" % (name, m.triangle_count(), len(m.materials),
                                                         " ".join("LOD%d=%d" % (i + 1, l["triangles"]) for i, l in enumerate(lods_here))))
+
+    # ---------------------------------------------------------- characters --
+    for cs in spec.get("characters", []):
+        name = cs.get("name", cs.get("archetype", "character"))
+        if only and name not in only:
+            continue
+        bad = set(cs) - CHAR_KEYS - {"name", "sheet", "preview"}
+        if bad:
+            raise SystemExit("unknown character option(s) %s for %r - choose from %s" % (
+                ", ".join(sorted(bad)), name, ", ".join(sorted(CHAR_KEYS | {"name", "sheet", "preview"}))))
+        kw = {k: v for k, v in cs.items() if k in CHAR_KEYS}
+        kw.setdefault("quality", gquality if gquality != "ultra" else "high")
+        if "anims" in kw:
+            kw["anims"] = tuple(kw["anims"])
+        t0 = time.time()
+        m = CH.character(palette=pal, name=name, **kw)
+        models[name] = m
+        kinds[name] = "character"
+        metas[name] = {"collider": "cyl", "category": "character", "spin": False, "tags": ["character", cs.get("archetype", "")]}
+        files = []
+        if "glb" in fmts:
+            f = X.write_glb(m, os.path.join(out, "characters", name + ".glb"), "smooth", mode)
+            files.append(f)
+        if "obj" in fmts:
+            f = X.write_obj(m, os.path.join(out, "characters", "obj", name + ".obj"), "smooth")
+            files.append(f)
+        sheet = cs.get("sheet")
+        if sheet:
+            sh = sheet if isinstance(sheet, dict) else {}
+            clip_name = sh.get("anim", "walk")
+            fr = CH.walk_sheet(m, clip_name, int(sh.get("frames", 8)), int(sh.get("directions", 1)), int(sh.get("size", 128)),
+                               outline=sh.get("outline"))
+            cols = max(len(r) for r in fr)
+            size = int(sh.get("size", 128))
+            img = Image.new("RGBA", (cols * size, len(fr) * size), (0, 0, 0, 0))
+            for ri, row in enumerate(fr):
+                for ci, im in enumerate(row):
+                    img.alpha_composite(im, (ci * size, ri * size))
+            f = os.path.join(out, "characters", "%s_%s_sheet.png" % (name, clip_name))
+            os.makedirs(os.path.dirname(f), exist_ok=True)
+            img.save(f, optimize=True)
+            files.append(f)
+        lo, hi = m.bounds()
+        manifest["characters"].append({
+            "name": name, "archetype": cs.get("archetype", "adventurer"), "style": kw.get("style", "realistic"),
+            "quality": kw["quality"], "triangles": int(m.triangle_count()), "materials": len(m.materials),
+            "bones": len(m.skin["bones"]) if getattr(m, "skin", None) else 0,
+            "animations": sorted((getattr(m, "anims", None) or {}).keys()),
+            "height_m": round(float(hi[1] - lo[1]), 3), "files": [os.path.relpath(f, out) for f in files]})
+        if want_preview and cs.get("preview", True):
+            previews.append(R.render(CH.pose(m, "idle", 0.0) if "idle" in (m.anims or {}) else m, 320, outline=None))
+        print("  char    %-18s %5d tris  %3d mats  %d bones  %.1fs" % (
+            name, m.triangle_count(), len(m.materials), len(m.skin["bones"]) if getattr(m, "skin", None) else 0, time.time() - t0))
 
     # ------------------------------------------------------------- sprites --
     for ss in spec.get("sprites", []):
@@ -337,6 +397,8 @@ def main():
                 m = X.clean_mesh(build_model(ms, pal, "art"))
             else:
                 raise SystemExit("art entry needs \"model\", \"prop\" or \"items\": %r" % (ae,))
+            if getattr(m, "skin", None) and "idle" in (getattr(m, "anims", None) or {}):
+                m = CH.pose(m, ae.get("pose", "idle"), float(ae.get("pose_t", 0.0)))   # relaxed stance, not the A-pose
             if gstyle == "painted" and not X.has_texture(m):
                 m = X.clean_mesh(m)
                 m = _paint(_wonk(m, {}, {}, paint_opt, 1), {"atlas": ae.get("atlas", 2048)}, {}, paint_opt, 1, ref)
@@ -345,10 +407,27 @@ def main():
             if name.lower().endswith(".png"):
                 name = name[:-4]
             overrides = {k: v for k, v in ae.items() if k not in ART_KEYS}
+            overrides.setdefault("quality", gquality)
             t0 = time.time()
+            if ae.get("clip"):
+                cl = ae["clip"] if isinstance(ae["clip"], dict) else {"move": str(ae["clip"])}
+                cw, chh = int(cl.get("width", min(width, 640))), int(cl.get("height", min(height, 360)))
+                ext = ".gif" if str(cl.get("format", "webp")).lower() == "gif" else ".webp"
+                ckw = dict(overrides)
+                ckw["quality"] = cl.get("quality", "draft" if gquality == "draft" else "standard")
+                for k in ("start", "end"):
+                    if k in cl:
+                        ckw[k] = cl[k]
+                cpath = C.clip(m, os.path.join(art_dir, name + ext), cw, chh, preset, move=cl.get("move", "orbit"),
+                               frames=int(cl.get("frames", 36)), fps=int(cl.get("fps", 18)),
+                               degrees=float(cl.get("degrees", 360)), **ckw)
+                manifest["art"].append({"name": name, "file": os.path.relpath(cpath, out), "model": ref, "preset": preset,
+                                        "width": cw, "height": chh, "clip": cl.get("move", "orbit")})
+                print("  clip    %-28s move=%-10s %dx%d  %.1fs" % (name, cl.get("move", "orbit"), cw, chh, time.time() - t0))
+                continue
             path = C.key_art(m, os.path.join(art_dir, name + ".png"), width, height, preset, **overrides)
             manifest["art"].append({"name": name, "file": os.path.relpath(path, out), "model": ref, "preset": preset,
-                                    "width": width, "height": height})
+                                    "width": width, "height": height, "quality": overrides["quality"]})
             if want_preview:
                 th = Image.open(path).convert("RGBA")
                 th.thumbnail((480, 320), Image.LANCZOS)
@@ -370,15 +449,15 @@ def main():
     os.makedirs(out, exist_ok=True)
     if previews:
         E2.contact_sheet(previews, os.path.join(out, "_preview.png"), cell=220, cols=5, labels=False)
-    manifest["stats"] = {"models": len(manifest["models"]), "triangles": sum(m["triangles"] for m in manifest["models"]),
+    manifest["stats"] = {"models": len(manifest["models"]), "characters": len(manifest["characters"]), "triangles": sum(m["triangles"] for m in manifest["models"]),
                          "triangles_raw": sum(m["triangles_raw"] for m in manifest["models"]),
                          "lods": sum(len(m["lods"]) for m in manifest["models"]), "art": len(manifest["art"]),
                          "sprites": len(manifest["sprites"]), "textures": len(manifest["textures"]),
                          "skyboxes": len(manifest["skyboxes"]), "seconds": round(time.time() - t_start, 1)}
     with open(os.path.join(out, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=1)
-    print("models %d (%d tris), art %d, sprites %d, textures %d, skyboxes %d -> %s  [%.1fs]" % (
-        len(manifest["models"]), manifest["stats"]["triangles"], len(manifest["art"]), len(manifest["sprites"]),
+    print("models %d (%d tris), characters %d, art %d, sprites %d, textures %d, skyboxes %d -> %s  [%.1fs]" % (
+        len(manifest["models"]), manifest["stats"]["triangles"], len(manifest["characters"]), len(manifest["art"]), len(manifest["sprites"]),
         len(manifest["textures"]), len(manifest["skyboxes"]), out, time.time() - t_start))
 
 

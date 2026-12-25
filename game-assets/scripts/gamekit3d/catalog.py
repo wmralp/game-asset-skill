@@ -109,6 +109,7 @@ _ROWS = [
     ("tea_table", props_cozy.tea_table, "cozy", "furniture", "box", False, "small", "interior", "Round café table under a striped parasol with teapot, cups and cake."),
     ("hanging_sign", props_cozy.hanging_sign, "cozy", "decor", "none", False, "small", "shop,sign", "Wrought-iron bracket with swinging wooden shop sign, emblem and chains."),
     ("bush", props_cozy.bush, "cozy", "nature", "hull", False, "tiny", "plant", "Clustered leafy shrub dotted with berries."),
+    ("grass_patch", props_cozy.grass_patch, "cozy", "nature", "none", False, "large", "grass,ground,interactive", "2 x 2 m tileable grass blades; in Unity they bend away from the player (GameKitGrassBender) and sway in the wind."),
 
     # ----------------------------------------------------------------- fps ----
     ("fps_rifle", props_fps.fps_rifle, "fps", "weapon", "box", False, "small", "weapon,hero", "Assault rifle with receiver, rail, optic, curved magazine, stock and muzzle brake."),

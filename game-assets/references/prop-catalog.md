@@ -1,4 +1,4 @@
-# Prop catalogue (160 ready-made models)
+# Prop catalogue (161 ready-made models)
 
 Every prop below is registered in `scripts/gamekit3d/catalog.py` and can be used by name in a 3D spec:
 
@@ -18,7 +18,7 @@ from the footprint radius, `hull` / `mesh` = convex MeshCollider per mesh part, 
 | Genre | Title | Palette | Default render preset | Default skybox | Props | Tri target sum |
 |---|---|---|---|---|---|---|
 | `classic` | Classic toy-box | `candy` | `studio` | `day` | 14 | 10200 |
-| `cozy` | Cozy / life-sim | `cozy` | `golden_hour` | `sunset` | 20 | 27600 |
+| `cozy` | Cozy / life-sim | `cozy` | `golden_hour` | `sunset` | 21 | 33200 |
 | `fps` | FPS / tactical shooter | `fps` | `noon_tactical` | `day` | 19 | 21600 |
 | `rpg` | RPG / MMORPG | `rpg` | `epic` | `dusk` | 21 | 41200 |
 | `moba` | MOBA / Battle Royale | `moba` | `moba_arena` | `day` | 17 | 37800 |
@@ -74,6 +74,7 @@ from the footprint radius, `hull` / `mesh` = convex MeshCollider per mesh part, 
 | `tea_table` | furniture | small (1200) | box | interior | Round café table under a striped parasol with teapot, cups and cake. |
 | `hanging_sign` | decor | small (1200) | none | shop, sign | Wrought-iron bracket with swinging wooden shop sign, emblem and chains. |
 | `bush` | nature | tiny (600) | hull | plant | Clustered leafy shrub dotted with berries. |
+| `grass_patch` | nature | large (5600) | none | grass, ground, interactive | 2 x 2 m tileable grass blades; in Unity they bend away from the player (GameKitGrassBender) and sway in the wind. |
 
 ## FPS / tactical shooter - `fps`
 

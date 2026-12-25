@@ -6,6 +6,13 @@ specular, hemisphere ambient, rim light, exponential fog, a procedural studio
 floor that catches shadows, additive FX pass for halos / flames / portals,
 floating dust / embers / bokeh, bloom, ACES filmic tonemap, depth of field,
 chromatic aberration, colour grade, vignette, film grain and letterbox.
+Optional cinematic effects (per preset or per shot): god rays / light shafts,
+lens flare ghosts, anamorphic streaks, ground mist, screen-space ambient
+occlusion, film looks (teal_orange, bleach, noir, vintage, cold, warm,
+dreamy) and camera clips (orbit, dolly, crane, push_in, reveal) saved as
+animated WebP / GIF. Quality levels (draft, standard, high, ultra) trade time
+for supersampling, shadow resolution and softness, AO and effect samples.
+Meshes with ``mesh.smooth`` (characters) shade with interpolated normals.
 
     from gamekit3d import cinematic
     img = cinematic.render_cinematic(mesh, 1280, 720, preset="golden_hour")
@@ -13,7 +20,7 @@ chromatic aberration, colour grade, vignette, film grain and letterbox.
 
 Presets are tuned per genre (see PRESETS) and accept per-shot overrides:
 yaw, pitch, fov, margin, shadows, floor, dof, ss, exposure, vignette,
-letterbox, bloom, seed.
+letterbox, bloom, seed, quality, rays, flare, streaks, mist, ao, look.
 """
 import math
 
@@ -25,6 +32,37 @@ from .export3d import srgb_to_linear
 from .render import _lin2srgb, _look
 
 PI = math.pi
+
+
+# ============================================================== quality ====
+
+# supersampling, pixel budget for ss, shadow map size, PCF radius (taps = (2r+1)^2),
+# SSAO samples (0 = off), god-ray samples
+QUALITY = {
+    "draft":    {"ss": 1, "budget": 2_500_000,  "shadow": 768,  "pcf": 1, "ao": 0,  "ray_steps": 24},
+    "standard": {"ss": 2, "budget": 5_200_000,  "shadow": 1024, "pcf": 1, "ao": 0,  "ray_steps": 40},
+    "high":     {"ss": 3, "budget": 11_000_000, "shadow": 2048, "pcf": 2, "ao": 12, "ray_steps": 64},
+    "ultra":    {"ss": 4, "budget": 18_000_000, "shadow": 3072, "pcf": 3, "ao": 20, "ray_steps": 96},
+}
+
+# film looks: (shadow tint, highlight tint, split strength, saturation mul, contrast mul, mono)
+LOOKS = {
+    "teal_orange": ("#1c6d78", "#ffae5c", 0.30, 1.05, 1.06, False),
+    "bleach":      ("#30363a", "#f0ead8", 0.12, 0.55, 1.18, False),
+    "noir":        ("#101418", "#f4f1ea", 0.10, 0.0, 1.25, True),
+    "vintage":     ("#3b2a4a", "#ffd9a0", 0.24, 0.82, 0.94, False),
+    "cold":        ("#1d3a66", "#cfe6ff", 0.22, 0.92, 1.04, False),
+    "warm":        ("#5a2f1c", "#ffd08a", 0.22, 1.04, 1.02, False),
+    "dreamy":      ("#4a3a7a", "#ffe6f2", 0.20, 0.95, 0.9, False),
+}
+
+
+def qualities():
+    return list(QUALITY)
+
+
+def looks():
+    return sorted(LOOKS)
 
 
 # ============================================================== presets ====
@@ -301,10 +339,114 @@ def get_preset(name="studio", **overrides):
             P["shadows"] = bool(v)
         elif k == "dof":
             P["dof"] = float(v)
-        elif k in ("ss", "seed", "focus", "shadow_res"):
+        elif k in ("ss", "seed", "focus", "shadow_res", "quality", "ao", "look", "look_strength", "paint_gain"):
             P[k] = v
+        elif k in ("rays", "flare", "streaks", "mist"):
+            P[k] = v if isinstance(v, dict) else ({"strength": float(v)} if v else None)
         elif k == "fx":
             P["fx"].update(v)
+        elif k == "soft_shadows":
+            P["soft_shadows"] = bool(v)
+    sun_keys = {k: overrides.get(k) for k in ("time_of_day", "sun_az", "sun_el", "clouds")}
+    if any(v is not None for v in sun_keys.values()):
+        _apply_sun(P, sun_keys["time_of_day"], sun_keys["sun_az"], sun_keys["sun_el"], sun_keys["clouds"] or 0.0)
+    return P
+
+
+# ============================================================ physical sun ====
+
+def _cct_rgb(T):
+    """Approximate sRGB colour of a black body at T kelvin (normalised so max = 1)."""
+    t = T / 100.0
+    r = 255.0 if t <= 66 else 329.698727446 * (t - 60) ** -0.1332047592
+    g = 99.4708025861 * math.log(t) - 161.1195681661 if t <= 66 else 288.1221695283 * (t - 60) ** -0.0755148492
+    b = 255.0 if t >= 66 else (0.0 if t <= 19 else 138.5177312231 * math.log(t - 10) - 305.0447927307)
+    c = np.clip(np.array([r, g, b]) / 255.0, 0, 1)
+    return c / max(c.max(), 1e-6)
+
+
+def _hex(c):
+    c = np.clip(np.asarray(c, float), 0, 1)
+    return "#%02x%02x%02x" % tuple(int(round(v * 255)) for v in c)
+
+
+def sun_position(time_of_day):
+    """Simple sun path for a mid-latitude summer day: rises ~6:00 to the camera's left,
+    peaks ~62 degrees at 12:00, sets ~18:00 to the right. Returns (azimuth, elevation) in
+    degrees, azimuth relative to the camera like a preset's key light."""
+    t = float(time_of_day)
+    el = 62.0 * math.sin(math.pi * (t - 6.0) / 12.0)
+    az = -105.0 + 210.0 * (t - 6.0) / 12.0
+    return az, el
+
+
+def sun_light(az, el, clouds=0.0):
+    """Physically motivated key, sky fill, ambient and sky colours for a sun at (az, el).
+
+    Low sun: warm (~2000 K), dimmer, long soft-edged shadows. High sun: neutral white (~5800 K),
+    short crisp shadows. Clouds (0..1) dim and widen the sun and lift the blue sky light."""
+    clouds = float(np.clip(clouds, 0, 1))
+    e = max(el, -4.0)
+    se = max(math.sin(math.radians(max(e, 0.5))), 0.0)
+    T = 1850.0 + 4100.0 * (1.0 - math.exp(-max(e, 0.0) / 13.0))
+    sun_c = _cct_rgb(T)
+    day = float(np.clip((e + 4.0) / 24.0, 0, 1))            # 0 = twilight, 1 = full day
+    key_int = (0.9 + 2.5 * se ** 0.5) * (1.0 - 0.72 * clouds) * (0.45 + 0.55 * day)
+    sky_top = (1 - day) * np.array([0.05, 0.08, 0.2]) + day * np.array([0.2, 0.4, 0.82])
+    warm = np.clip(sun_c * np.array([1.0, 0.78, 0.62]) + 0.15, 0, 1)
+    pale = np.array([0.74, 0.84, 0.95])
+    low = float(np.clip(1.0 - e / 22.0, 0, 1))
+    horizon = low * warm + (1 - low) * pale
+    grey = np.array([0.72, 0.74, 0.78])
+    sky_top = (1 - clouds * 0.7) * sky_top + clouds * 0.7 * grey * (0.5 + 0.5 * day)
+    horizon = (1 - clouds * 0.6) * horizon + clouds * 0.6 * grey
+    fill_c = np.clip(sky_top * 0.7 + 0.3, 0, 1)
+    return {
+        "key": {"az": az, "el": max(e, 1.5), "color": _hex(sun_c), "int": key_int},
+        "fill": {"az": az + 180.0, "el": 38.0, "color": _hex(fill_c), "int": 0.45 + 0.4 * se + 0.9 * clouds},
+        "rim": {"color": _hex(sun_c), "pow": 2.8, "int": 0.8 + 1.0 * low},
+        "amb_int": 0.42 + 0.3 * se + 0.45 * clouds,
+        "amb_sky": _hex(fill_c),
+        "sky": {"top": _hex(sky_top), "horizon": _hex(horizon)},
+        "fog": _hex(0.55 * horizon + 0.45 * np.clip(sky_top * 0.6 + 0.35, 0, 1)),
+        "sun_deg": 0.53 + 9.0 * clouds,                    # angular size: drives the penumbra width
+        "T": T,
+    }
+
+
+def _apply_sun(P, time_of_day=None, az=None, el=None, clouds=0.0):
+    if time_of_day is not None:
+        a0, e0 = sun_position(time_of_day)
+        az = a0 if az is None else az
+        el = e0 if el is None else el
+    az = float(P["key"]["az"] if az is None else az)
+    el = float(P["key"]["el"] if el is None else el)
+    L = sun_light(az, el, clouds)
+    P["key"] = dict(P["key"], **L["key"])
+    P["fill"] = dict(P["fill"], **L["fill"])
+    P["rim"] = dict(P["rim"], **L["rim"])
+    P["amb"] = dict(P["amb"], sky=L["amb_sky"], int=L["amb_int"])
+    P["sky"] = dict(P["sky"], **L["sky"])
+    P["fog"] = dict(P["fog"], color=L["fog"], density=float(P["fog"]["density"]) * (0.4 + 0.7 * clouds))
+    low = float(np.clip(1.0 - el / 22.0, 0, 1))
+    P["grade"] = dict(P["grade"], exposure=float(P["grade"]["exposure"]) * (1.0 + 0.18 * low))
+    P["sun_deg"] = L["sun_deg"]
+    P["sun_T"] = L["T"]
+    # long shadows at a low sun need a wider shadow map
+    P["shadow_cover"] = float(np.clip(0.75 / math.tan(math.radians(max(el, 4.0))), 1.0, 3.2))
+    # the sun disc / ray source is visible only when it sits behind the subject
+    if abs(az) >= 125 and el < 45:
+        side = 1.0 if az > 0 else -1.0
+        P["sun"] = {"x": float(np.clip(0.5 - side * (180.0 - abs(az)) / 70.0, 0.08, 0.92)),
+                    "y": float(np.clip(float(P["sky"].get("horizon_t", 0.6)) - el / 38.0, 0.06, 0.6)),
+                    "size": 0.12, "int": 0.55 * (1 - clouds), "color": P["key"]["color"]}
+    elif abs(az) >= 60 and el < 50:
+        # side light: the sun sits just inside the frame edge, so rays still fan in from that side
+        side = 1.0 if az > 0 else -1.0
+        P["sun"] = {"x": 0.5 + side * 0.47, "y": float(np.clip(float(P["sky"].get("horizon_t", 0.6)) - el / 30.0, 0.05, 0.5)),
+                    "size": 0.08, "int": 0.25 * (1 - clouds), "color": P["key"]["color"]}
+    else:
+        P["sun"] = None
     return P
 
 
@@ -482,8 +624,9 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
     P = get_preset(preset, **overrides)
     seed = int(P.get("seed", 7))
     rng = np.random.default_rng(seed)
-    ss = int(P.get("ss", 2) or 2)
-    while ss > 1 and width * height * ss * ss > 5_200_000:
+    Q = QUALITY.get(P.get("quality") or "standard", QUALITY["standard"])
+    ss = int(P.get("ss") or Q["ss"])
+    while ss > 1 and width * height * ss * ss > Q["budget"]:
         ss -= 1
     W, H = int(width * ss), int(height * ss)
     aspect = W / H
@@ -609,11 +752,11 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
     # shadow map (orthographic from the key light)
     sm = None
     if shadows_on:
-        SR = int(P.get("shadow_res", 1024 if W >= 1024 else 768))
+        SR = int(P.get("shadow_res") or (Q["shadow"] if W >= 1024 else min(Q["shadow"], 1024)))
         dist_l = R * 2.2 + 1.0
         light_eye = center + Ldir * dist_l
         lr, lu, lf = _look(light_eye, center)
-        lscale = R * 1.55
+        lscale = R * 1.55 * float(P.get("shadow_cover", 1.0))
         d = allv - light_eye
         lx = (d @ lr) / lscale * 0.5 + 0.5
         ly = (d @ lu) / lscale * 0.5 + 0.5
@@ -624,13 +767,16 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
         smz[smz > 1e5] = np.inf
         sm = {"z": smz.astype(np.float32), "res": SR, "lr": lr, "lu": lu, "lf": lf, "eye": light_eye, "scale": lscale, "R": R}
 
+    soft_on = bool(P.get("soft_shadows", P.get("sun_deg") is not None or Q["pcf"] >= 2))
+    sun_tan = math.tan(math.radians(float(P.get("sun_deg", 0.53 + 2.5 * (Q["pcf"] < 2)) * 0.5))) * 2.2
+
     def shadow_factor(world, N, L):
         d = world - sm["eye"]
         u = (d @ sm["lr"]) / sm["scale"] * 0.5 + 0.5
         v = (d @ sm["lu"]) / sm["scale"] * 0.5 + 0.5
         z = d @ sm["lf"]
         ndl_r = np.clip(N @ L, 0, 1)
-        bias = (0.0015 + 0.006 * (1 - ndl_r)) * (2 * R)
+        bias = (0.0015 + 0.009 * (1 - ndl_r)) * (2 * R) * float(P.get("shadow_cover", 1.0)) ** 0.7
         sr = sm["res"]
         fx_ = u * sr - 0.5
         fy_ = (1 - v) * sr - 0.5
@@ -640,12 +786,15 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
         acc = np.zeros(len(world), np.float32)
         zz = (z - bias).astype(np.float32)
         smz = sm["z"]
-        for oy in (-1, 0, 1):
-            for ox in (-1, 0, 1):
+        if soft_on:
+            return np.where(inside, _pcss(smz, ix, iy, zz, sr, 2.0 * sm["scale"] / sr, sun_tan, world), 1.0)
+        pr = int(Q["pcf"])
+        for oy in range(-pr, pr + 1):
+            for ox in range(-pr, pr + 1):
                 px = np.clip(ix + ox, 0, sr - 1)
                 py = np.clip(iy + oy, 0, sr - 1)
                 acc += (zz <= smz[py, px]).astype(np.float32)
-        f = acc / 9.0
+        f = acc / float((2 * pr + 1) ** 2)
         return np.where(inside, f, 1.0).astype(np.float64)
 
     # ----------------------------------------------------------- background ----
@@ -788,6 +937,45 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
 
     # hand-painted meshes (painted.bake): the colour comes from the baked atlas
     painted = getattr(mesh, "texture", None) is not None and getattr(mesh, "uv", None) is not None
+    # smooth-shaded meshes (characters): interpolate vertex normals per pixel
+    mat_smooth = np.array([bool(getattr(m, "smooth", False)) for m in mats], bool)
+    f_smooth_mesh = np.full(len(faces), bool(getattr(mesh, "smooth", False))) | (mat_smooth[fm] if nm else False)
+    smooth = bool(f_smooth_mesh.any())
+    if smooth:
+        vn = getattr(mesh, "vn", None)
+        if vn is None or len(vn) != len(v):
+            from .mesh import vertex_normals
+            vn = vertex_normals(mesh)
+        vn = np.asarray(vn, np.float64)
+        n_smooth_f = len(faces)
+
+    def bary_of(world, f):
+        Af, Bf, Cf = A[f], B[f], C[f]
+        e0, e1, e2 = Bf - Af, Cf - Af, world - Af
+        d00, d01, d11 = (e0 * e0).sum(1), (e0 * e1).sum(1), (e1 * e1).sum(1)
+        d20, d21 = (e2 * e0).sum(1), (e2 * e1).sum(1)
+        den = d00 * d11 - d01 * d01
+        den = np.where(np.abs(den) < 1e-18, 1e-18, den)
+        bv = (d11 * d20 - d01 * d21) / den
+        bw = (d00 * d21 - d01 * d20) / den
+        return 1 - bv - bw, bv, bw
+
+    def smooth_normals(world, f, Nflat):
+        sel = f < n_smooth_f
+        sel[sel] = f_smooth_mesh[f[sel]]
+        if not sel.any():
+            return Nflat
+        bu, bv, bw = bary_of(world[sel], f[sel])
+        tri = faces[f[sel]]
+        n = bu[:, None] * vn[tri[:, 0]] + bv[:, None] * vn[tri[:, 1]] + bw[:, None] * vn[tri[:, 2]]
+        n = _n(n)
+        # keep the interpolated normal on the visible side of the face
+        bad = (n * Nflat[sel]).sum(1) < 0.05
+        n[bad] = Nflat[sel][bad]
+        out = Nflat.copy()
+        out[sel] = n
+        return out
+
     if painted:
         ptex = srgb_to_linear(np.asarray(mesh.texture.convert("RGB"), np.float64))
         pth, ptw = ptex.shape[:2]
@@ -799,15 +987,7 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
         p_gain = float(P.get("paint_gain", 1.0)) * (0.45 + 0.35 * float(np.clip(np.max(key_col) / 3.0, 0.3, 1.2)))
 
     def painted_color(world, f, shadow):
-        Af, Bf, Cf = A[f], B[f], C[f]
-        e0, e1, e2 = Bf - Af, Cf - Af, world - Af
-        d00, d01, d11 = (e0 * e0).sum(1), (e0 * e1).sum(1), (e1 * e1).sum(1)
-        d20, d21 = (e2 * e0).sum(1), (e2 * e1).sum(1)
-        den = d00 * d11 - d01 * d01
-        den = np.where(np.abs(den) < 1e-18, 1e-18, den)
-        bv = (d11 * d20 - d01 * d21) / den
-        bw = (d00 * d21 - d01 * d20) / den
-        bu = 1 - bv - bw
+        bu, bv, bw = bary_of(world, f)
         t = puv[f]
         u = (bu * t[:, 0, 0] + bv * t[:, 1, 0] + bw * t[:, 2, 0]) * ptw - 0.5
         v = (bu * t[:, 0, 1] + bv * t[:, 1, 1] + bw * t[:, 2, 1]) * pth - 0.5
@@ -817,6 +997,8 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
         tint = key_col / max(float(np.max(key_col)), 1e-6)
         light = (0.60 + 0.40 * shadow)[:, None] * (0.80 + 0.20 * tint[None, :]) + amb_sky[None, :] * 0.10
         return alb * light * p_gain, alb
+
+    wy_buf = np.full((H, W), np.nan, np.float32)        # world height per opaque pixel (mist)
 
     # ---- opaque pass (chunked to bound peak memory)
     opaque_mask = gb.fid >= 0
@@ -830,6 +1012,8 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
         w1 = gb.b1.ravel()[ii].astype(np.float64)
         world = w0[:, None] * oA[k] + w1[:, None] * oB[k] + (1 - w0 - w1)[:, None] * oC[k]
         N = Nrm[f].copy()
+        if smooth:
+            N = smooth_normals(world, f, N)
         fl = is_floor[f]
         Vv = _n(eye - world)
         # double-sided faces: flip normals that face away
@@ -874,6 +1058,7 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
             fg = (1 - np.exp(-fog_den * depth[pm]))[:, None]
             col[pm] = pc * (1 - fg) + fog_col[None, :] * fg
         hdr.reshape(-1, 3)[ii] = col.astype(np.float32)
+        wy_buf.reshape(-1)[ii] = world[:, 1].astype(np.float32)
 
     # ---- transparent pass (alpha blend, single nearest layer)
     tsel = np.nonzero(f_trans)[0]
@@ -969,6 +1154,13 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
                 bright = strength * (0.22 + rng.random() * 0.7)
                 _splat(hdr, sx_, sy_, r, col, bright)
 
+    # ======================================================= cinematic fx ====
+    fidv = gb.fid
+    subj = np.zeros((H, W), bool)
+    hitm = fidv >= 0
+    subj[hitm] = ~is_floor[oF[fidv[hitm]]]
+    hdr = _cinematic_fx(hdr, P, Q, gb, W, H, ss, dist, R, floor_y, yn, xn, aspect, wy_buf, fog_col, rng, subj)
+
     # ================================================================ post ====
     gr = P["grade"]
     # ---- bloom (quarter-res bright pass + wide gaussian)
@@ -1023,6 +1215,11 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
         lum2 = (ldr * np.array([0.2126, 0.7152, 0.0722], np.float32)).sum(2, keepdims=True)
         ldr = np.clip(lum2 + (ldr - lum2) * sat, 0, 1)
 
+    # ---- film look (split toning + saturation / contrast), optional
+    look = P.get("look")
+    if look:
+        ldr = _apply_look(ldr, look, float(P.get("look_strength", 1.0)))
+
     # ---- vignette
     vig = float(gr.get("vignette", 0.0))
     if vig > 0:
@@ -1050,6 +1247,277 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
     if ss > 1:
         im = im.resize((int(width), int(height)), Image.LANCZOS)
     return im
+
+
+_POISSON = None
+
+
+def _poisson(n, seed=7):
+    """Well-spread points in the unit disc (cached)."""
+    global _POISSON
+    if _POISSON is not None and len(_POISSON) == n:
+        return _POISSON
+    r = np.random.default_rng(seed)
+    pts = []
+    while len(pts) < n:
+        c = r.uniform(-1, 1, 2)
+        if c @ c > 1:
+            continue
+        if all(np.sum((c - p) ** 2) > (1.4 / math.sqrt(n)) ** 2 for p in pts):
+            pts.append(c)
+    _POISSON = np.array(pts)
+    return _POISSON
+
+
+def _pcss(smz, ix, iy, zz, sr, texel, sun_tan, world):
+    """Percentage-closer soft shadows: the penumbra widens with the distance between the
+    shadow caster and the receiver, as real sun shadows do (sharp at contact, soft far away)."""
+    pts = _poisson(24)
+    # per-pixel random rotation of the sample pattern hides banding (supersampling averages it)
+    h = (np.abs(world[:, 0] * 91.7 + world[:, 1] * 47.3 + world[:, 2] * 13.1) * 43758.5453) % 1.0
+    ca, sa = np.cos(h * 6.2832), np.sin(h * 6.2832)
+    def sample(px, py):
+        return smz[np.clip(py, 0, sr - 1), np.clip(px, 0, sr - 1)]
+    # 1) blocker search
+    search = np.clip(sun_tan * 0.6 / texel, 2.0, 18.0)
+    zsum = np.zeros(len(zz), np.float64)
+    cnt = np.zeros(len(zz), np.float64)
+    for ox, oy in pts[::2]:
+        rx = (ox * ca - oy * sa) * search
+        ry = (ox * sa + oy * ca) * search
+        zb = sample((ix + np.round(rx)).astype(np.int32), (iy + np.round(ry)).astype(np.int32))
+        blk = zb < zz
+        zsum += np.where(blk, zb, 0.0)
+        cnt += blk
+    has = cnt > 0
+    zavg = np.where(has, zsum / np.maximum(cnt, 1), zz)
+    # 2) penumbra size from caster-receiver distance
+    pen = np.clip((zz - zavg) * sun_tan / texel, 0.7, 22.0)
+    # 3) filter
+    acc = np.zeros(len(zz), np.float64)
+    for ox, oy in pts:
+        rx = (ox * ca - oy * sa) * pen
+        ry = (ox * sa + oy * ca) * pen
+        zs = sample((ix + np.round(rx)).astype(np.int32), (iy + np.round(ry)).astype(np.int32))
+        acc += zz <= zs
+    lit = acc / len(pts)
+    return np.where(has, lit, 1.0)
+
+
+def _sun_screen(P, aspect):
+    """Screen position (0..1) of the preset's sun/moon, or a high back light when it has none."""
+    sun = P.get("sun")
+    if sun:
+        return float(sun["x"]), float(sun["y"]), _lin(sun.get("color", "#fff0d0")) * float(sun.get("int", 1.0))
+    return 0.64, 0.24, _lin(P["key"]["color"]) * 0.8
+
+
+def _cinematic_fx(hdr, P, Q, gb, W, H, ss, dist, R, floor_y, yn, xn, aspect, wy_buf, fog_col, rng, subj):
+    """Optional effects in HDR: SSAO, ground mist, god rays, lens flare, anamorphic streaks.
+
+    subj marks pixels of the subject (not floor, not sky): only the subject blocks light shafts."""
+    sky_mask = ~np.isfinite(gb.z)                     # pixels where no opaque surface was drawn
+    open_mask = ~subj                                 # sky + floor: where light can shine through
+
+    # ---- screen-space ambient occlusion (quality high / ultra, or "ao": n)
+    n_ao = P.get("ao")
+    n_ao = int(Q["ao"] if n_ao is None else (0 if n_ao is False else (12 if n_ao is True else n_ao)))
+    if n_ao > 0:
+        z = np.where(sky_mask, np.float32(dist * 8), gb.z).astype(np.float32)
+        occ = np.zeros((H, W), np.float32)
+        rad = max(2, int(0.012 * H))
+        for i in range(n_ao):
+            ang = 2.39996 * i
+            r = rad * (0.25 + 0.75 * ((i + 0.5) / n_ao) ** 0.5)
+            dx, dy = int(round(np.cos(ang) * r)), int(round(np.sin(ang) * r))
+            zs = np.roll(np.roll(z, dy, 0), dx, 1)
+            d = z - zs                                  # positive: neighbour is closer (occluder)
+            # range check: only nearby occluders count, so silhouettes get no dark halo
+            occ += np.clip(d / (R * 0.035), 0, 1) * np.clip(1.0 - d / (R * 0.14), 0, 1)
+        occ = _gauss_blur(occ / n_ao, max(1.0, 0.0025 * H))
+        strength = float(P.get("ao_strength", 0.5))
+        ao = 1 - strength * np.clip(occ, 0, 1)
+        ao[sky_mask] = 1.0
+        hdr = hdr * ao[..., None].astype(np.float32)
+
+    # ---- ground mist: thin fog that hugs the floor
+    mist = P.get("mist")
+    if mist:
+        h = float(mist.get("height", 0.35)) * R
+        st = float(mist.get("strength", 0.5))
+        mc = _lin(mist.get("color")) if mist.get("color") else fog_col
+        wy = np.where(np.isfinite(wy_buf), wy_buf, floor_y).astype(np.float32)
+        dens = np.exp(-np.clip(wy - floor_y, 0, None) / max(h, 1e-3))
+        # soft rolling noise so the mist is not a flat band
+        nz = _gauss_blur(rng.random((max(8, H // 24), max(8, W // 24))).astype(np.float32), 1.5)
+        nz = _resize(nz[..., None], W, H)[..., 0]
+        nz = (nz - nz.min()) / max(float(nz.max() - nz.min()), 1e-6)
+        depth = np.where(sky_mask, np.float32(dist * 6), gb.z).astype(np.float32)
+        far = 1 - np.exp(-np.clip(depth - dist * 0.55, 0, None) / (R * 2.2))     # thin near the camera
+        dens = dens * (0.5 + 0.8 * nz) * st * 0.7 * (0.2 + 0.8 * far)
+        dens[sky_mask] = 0.0
+        dens = np.clip(dens, 0, 0.75)[..., None]
+        hdr = hdr * (1 - dens) + mc[None, None, :].astype(np.float32) * dens
+
+    sx, sy, sun_col = _sun_screen(P, aspect)
+
+    # ---- god rays: radial blur of the bright sky behind the subject toward the sun
+    rays = P.get("rays")
+    if rays:
+        st = float(rays.get("strength", 0.6))
+        dec = float(rays.get("decay", 0.965))
+        steps = int(rays.get("steps", Q["ray_steps"]))
+        sc = 4 if W >= 2000 else 2
+        w2, h2 = max(16, W // sc), max(16, H // sc)
+        src = (hdr * sky_mask[..., None]).astype(np.float32)
+        lum = src.max(2, keepdims=True)
+        src = src * np.clip((lum - 0.25) / np.maximum(lum, 1e-4), 0, 1)
+        occl = open_mask.astype(np.float32)
+        # always add a soft source disc at the sun position so shafts appear even on dim skies
+        yy, xx = np.mgrid[0:h2, 0:w2].astype(np.float32)
+        dd = np.sqrt(((xx / w2 - sx) * aspect) ** 2 + (yy / h2 - sy) ** 2)
+        # crepuscular break-up: the source is modulated by angle around the sun, so the blur
+        # draws distinct shafts even where nothing occludes the light
+        ang = np.arctan2((yy / h2 - sy), (xx / w2 - sx) * aspect)
+        rs = np.random.default_rng(int(P.get("seed", 7)) + 11)
+        sect = rs.random(72)
+        sect = np.convolve(np.concatenate([sect[-3:], sect, sect[:3]]), np.ones(3) / 3, "same")[3:-3]
+        ai = (ang + PI) / (2 * PI) * 72
+        a0 = np.floor(ai).astype(int) % 72
+        fa = ai - np.floor(ai)
+        shafts = (sect[a0] * (1 - fa) + sect[(a0 + 1) % 72] * fa) ** 2.2
+        shafts = (0.15 + 0.85 * shafts)[..., None]
+        disc = np.exp(-(dd / 0.055) ** 2)[..., None] * sun_col[None, None, :] * 1.6
+        halo = np.exp(-(dd / 0.22) ** 2)[..., None] * sun_col[None, None, :] * 0.25
+        small = (_resize(src, w2, h2) * 0.6 + disc + halo) * shafts * _resize(occl[..., None], w2, h2)
+        cx_, cy_ = sx * w2, sy * h2
+        acc = np.zeros_like(small)
+        wgt, total = 1.0, 0.0
+        for i in range(steps):
+            t = i / float(steps)
+            # sample along the line toward the sun: scale the image about the sun position
+            k = 1.0 - t * 0.92
+            xs_ = cx_ + (xx - cx_) * k
+            ys_ = cy_ + (yy - cy_) * k
+            acc += _bilinear3(small.reshape(-1, 3).reshape(h2, w2, 3), xs_.ravel(), ys_.ravel()).reshape(h2, w2, 3) * wgt
+            total += wgt
+            wgt *= dec
+        acc /= max(total, 1e-6)
+        tint = _lin(rays["color"]) if rays.get("color") else sun_col / max(float(sun_col.max()), 1e-6)
+        hdr = hdr + _resize(acc, W, H).astype(np.float32) * tint[None, None, :].astype(np.float32) * st * 1.6
+
+    # ---- lens flare: ghosts mirrored through the frame centre + a soft halo ring
+    flare = P.get("flare")
+    if flare and 0.0 <= sx <= 1.0 and 0.0 <= sy <= 1.0:
+        st = float(flare.get("strength", 0.5))
+        vis = float(np.mean(open_mask[max(0, int(sy * H) - 3):int(sy * H) + 4, max(0, int(sx * W) - 3):int(sx * W) + 4]))
+        if vis > 0.05:
+            yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+            xu, yu = xx / W, yy / H
+            dxs, dys = 0.5 - sx, 0.5 - sy
+            ghosts = [(0.55, 0.030, "#ffd9a0"), (0.95, 0.055, "#a0e0ff"), (1.25, 0.022, "#ffb0e0"),
+                      (1.6, 0.085, "#c0ffd0"), (1.9, 0.040, "#ffe0b0")]
+            fl = np.zeros((H, W, 3), np.float32)
+            for t, r, c in ghosts:
+                gx, gy = sx + dxs * 2 * t, sy + dys * 2 * t
+                d = np.sqrt(((xu - gx) * aspect) ** 2 + (yu - gy) ** 2) / r
+                disc = np.clip(1.15 - d, 0, 1) ** 1.6 * (0.6 + 0.4 * np.clip(d, 0, 1))
+                fl += disc[..., None] * _lin(c)[None, None, :].astype(np.float32) * 0.22
+            d = np.sqrt(((xu - sx) * aspect) ** 2 + (yu - sy) ** 2)
+            ring = np.exp(-((d - 0.24) / 0.018) ** 2) * 0.08
+            fl += ring[..., None] * sun_col[None, None, :].astype(np.float32) / max(float(sun_col.max()), 1e-6)
+            hdr = hdr + fl * st * vis
+
+    # ---- anamorphic streaks: very wide horizontal blur of the brightest highlights
+    streaks = P.get("streaks")
+    if streaks:
+        st = float(streaks.get("strength", 0.35))
+        thr = float(streaks.get("threshold", 1.6))
+        lum = hdr.max(2, keepdims=True)
+        bright = np.minimum(hdr * np.clip((lum - thr) / np.maximum(lum, 1e-4), 0, 1), 30.0)
+        sc = 4
+        small = _resize(bright, max(16, W // sc), max(8, H // sc))
+        sig = 0.09 * small.shape[1]
+        # 1-D gaussian along x via FFT
+        fx = np.fft.rfftfreq(small.shape[1])[None, :, None]
+        kx = np.exp(-2 * (PI * sig) ** 2 * fx ** 2)
+        blur = np.fft.irfft(np.fft.rfft(small, axis=1) * kx, n=small.shape[1], axis=1)
+        tint = _lin(streaks.get("color", "#8fb8ff"))
+        hdr = hdr + _resize(blur.astype(np.float32), W, H) * tint[None, None, :].astype(np.float32) * st * 3.0
+    return hdr.astype(np.float32)
+
+
+def _apply_look(ldr, look, strength=1.0):
+    if look not in LOOKS:
+        raise KeyError("unknown look %r - choose from %s" % (look, ", ".join(looks())))
+    sh, hi, split, satm, conm, mono = LOOKS[look]
+    sh, hi = np.array(rgba(sh)[:3], np.float32) / 255, np.array(rgba(hi)[:3], np.float32) / 255
+    lum = (ldr * np.array([0.2126, 0.7152, 0.0722], np.float32)).sum(2, keepdims=True)
+    out = lum + (ldr - lum) * satm
+    if mono:
+        out = np.repeat(lum, 3, axis=2)
+    out = np.clip((out - 0.5) * conm + 0.5, 0, 1)
+    # split toning: shadows toward `sh`, highlights toward `hi` (soft-light style)
+    tone = sh[None, None, :] * (1 - lum) + hi[None, None, :] * lum
+    toned = np.where(out < 0.5, 2 * out * tone, 1 - 2 * (1 - out) * (1 - tone))
+    out = out * (1 - split) + toned * split
+    return np.clip(ldr * (1 - strength) + out * strength, 0, 1).astype(np.float32)
+
+
+CAMERA_MOVES = ("orbit", "dolly", "crane", "push_in", "reveal", "timelapse")
+
+
+def clip(mesh, path, width=640, height=360, preset="studio", move="orbit", frames=36, fps=18,
+         degrees=360.0, frames_dir=None, **kw):
+    """Render a short camera move as an animated WebP (or GIF by extension).
+
+    move: orbit (yaw around the subject), dolly (sideways slide + slight yaw),
+          crane (rise and tilt down), push_in (slow zoom toward the subject),
+          reveal (start low and close, pull back and up),
+          timelapse (camera still, the sun crosses the sky from time_of_day ``start`` to ``end``,
+          default 7:00 to 18:30, so the shadows sweep and the light warms up).
+    frames_dir: optional folder for the PNG frames (e.g. to edit them in a video tool).
+    Returns the path. Grain and particles stay stable between frames (fixed seed).
+    """
+    import os
+    if move not in CAMERA_MOVES:
+        raise KeyError("unknown camera move %r - choose from %s" % (move, ", ".join(CAMERA_MOVES)))
+    base = get_preset(preset, **{k: v for k, v in kw.items() if k in ("yaw", "pitch", "fov", "margin")})
+    y0, p0, f0, m0 = base["cam"]["yaw"], base["cam"]["pitch"], base["cam"]["fov"], base["cam"]["margin"]
+    kw = {k: v for k, v in kw.items() if k not in ("yaw", "pitch", "fov", "margin")}
+    t_start = float(kw.pop("start", 7.0))
+    t_end = float(kw.pop("end", 18.5))
+    ims = []
+    n = max(2, int(frames))
+    for i in range(n):
+        t = i / float(n if move == "orbit" else n - 1)
+        e = 0.5 - 0.5 * math.cos(math.pi * t)            # ease in/out
+        if move == "orbit":
+            cam = {"yaw": y0 + degrees * t, "pitch": p0, "fov": f0, "margin": m0}
+        elif move == "dolly":
+            cam = {"yaw": y0 - 28 + 56 * e, "pitch": p0, "fov": f0, "margin": m0}
+        elif move == "crane":
+            cam = {"yaw": y0, "pitch": max(2.0, p0 - 14) + 34 * e, "fov": f0, "margin": m0}
+        elif move == "push_in":
+            cam = {"yaw": y0 + 8 * e, "pitch": p0, "fov": f0 * (1.25 - 0.4 * e), "margin": m0}
+        elif move == "timelapse":
+            cam = {"yaw": y0, "pitch": p0, "fov": f0, "margin": m0, "time_of_day": t_start + (t_end - t_start) * t}
+        else:                                              # reveal
+            cam = {"yaw": y0 + 20 * (1 - e), "pitch": 4 + (p0 + 6) * e, "fov": f0 * (0.7 + 0.4 * e),
+                   "margin": m0 * (0.4 + 0.8 * e)}
+        im = render_cinematic(mesh, width, height, preset, seed=7, **cam, **kw)
+        ims.append(im)
+        if frames_dir:
+            os.makedirs(frames_dir, exist_ok=True)
+            im.save(os.path.join(frames_dir, "frame_%04d.png" % i))
+    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
+    dur = int(round(1000.0 / max(1, fps)))
+    if path.lower().endswith(".gif"):
+        pal = [im.convert("P", palette=Image.ADAPTIVE, colors=255) for im in ims]
+        pal[0].save(path, save_all=True, append_images=pal[1:], duration=dur, loop=0, optimize=True)
+    else:
+        ims[0].save(path, save_all=True, append_images=ims[1:], duration=dur, loop=0, quality=88, method=4)
+    return path
 
 
 def key_art(mesh, path, width=1280, height=720, preset="studio", **kw):

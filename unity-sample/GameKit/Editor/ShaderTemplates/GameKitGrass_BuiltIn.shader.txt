@@ -1,0 +1,80 @@
+// GameKit/Grass for the Built-in render pipeline (copied to Shaders/GameKitGrass.shader by the importer).
+// Blades bend away from every GameKitGrassBender and sway in the wind.
+Shader "GameKit/Grass"
+{
+    Properties
+    {
+        _BaseColor ("Root colour", Color) = (0.22, 0.42, 0.16, 1)
+        _TipColor ("Tip colour", Color) = (0.56, 0.78, 0.30, 1)
+        _BladeHeight ("Tallest blade (m)", Float) = 0.5
+        _BendStrength ("Bend strength", Range(0, 2)) = 1
+        _WindStrength ("Wind strength", Range(0, 1)) = 0.3
+        _WindSpeed ("Wind speed", Float) = 1.4
+        _WindScale ("Wind gust size", Float) = 0.35
+    }
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "Queue" = "Geometry" }
+        Cull Off
+        LOD 200
+
+        CGPROGRAM
+        #pragma surface surf Lambert vertex:vert addshadow
+        #pragma target 3.0
+
+        fixed4 _BaseColor;
+        fixed4 _TipColor;
+        float _BladeHeight, _BendStrength, _WindStrength, _WindSpeed, _WindScale;
+
+        float4 _GKBenders[32];      // xyz = contact point, w = radius (set by GameKitGrassBender)
+        float _GKBendStr[32];
+        float _GKBenderCount;
+
+        // wp: world position of the vertex, h01: 0 at the blade root .. 1 at the tip
+        float3 GKBend(float3 wp, float h01)
+        {
+            float h2 = h01 * h01;
+            float3 off = float3(0, 0, 0);
+            float t = _Time.y * _WindSpeed;
+            float w = sin(t + wp.x * _WindScale * 6.0 + wp.z * _WindScale * 4.0) * 0.6
+                    + sin(t * 1.7 + wp.x * _WindScale * 11.0 - wp.z * _WindScale * 3.0) * 0.4;
+            off.xz += float2(w, w * 0.45) * _WindStrength * 0.18 * _BladeHeight * h2;
+            int n = (int)_GKBenderCount;
+            [loop] for (int i = 0; i < 32; i++)
+            {
+                if (i >= n) break;
+                float4 b = _GKBenders[i];
+                float2 d = wp.xz - b.xz;
+                float dist = length(d);
+                float f = saturate(1.0 - dist / max(b.w, 1e-3));
+                f = f * f * (3.0 - 2.0 * f) * _GKBendStr[i];
+                f *= saturate(1.0 - abs(wp.y - b.y) / (b.w * 2.0 + _BladeHeight));
+                float2 dir = dist > 1e-4 ? d / dist : float2(0, 1);
+                off.xz += dir * f * _BendStrength * _BladeHeight * 0.85 * h2;
+                off.y -= f * _BendStrength * _BladeHeight * 0.6 * h2;
+            }
+            return off;
+        }
+
+        struct Input { float bladeH; };
+
+        void vert(inout appdata_full v, out Input o)
+        {
+            UNITY_INITIALIZE_OUTPUT(Input, o);
+            float h01 = saturate(v.vertex.y / max(_BladeHeight, 1e-3));
+            float3 wp = mul(unity_ObjectToWorld, v.vertex).xyz;
+            wp += GKBend(wp, h01);
+            v.vertex.xyz = mul(unity_WorldToObject, float4(wp, 1.0)).xyz;
+            v.normal = normalize(mul((float3x3)unity_WorldToObject, float3(0, 1, 0)));
+            o.bladeH = h01;
+        }
+
+        void surf(Input IN, inout SurfaceOutput o)
+        {
+            float h = IN.bladeH;
+            o.Albedo = lerp(_BaseColor.rgb, _TipColor.rgb, h) * lerp(0.55, 1.0, h);
+        }
+        ENDCG
+    }
+    FallBack "Diffuse"
+}

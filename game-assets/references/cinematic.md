@@ -107,14 +107,97 @@ ignored. Full preset dicts can also be edited through `cinematic.get_preset(name
 | `shadows` | bool | enable/disable the shadow map |
 | `dof` | 0-1 | depth-of-field strength (blur far from the focus plane) |
 | `focus` | float | shift the focus plane (+ = farther, - = closer, relative to the subject) |
-| `ss` | int | supersampling factor (2 default; 1 = fast draft, 3 = print) |
+| `ss` | int | supersampling factor (set by `quality`; 1 = fast draft, 3-4 = print) |
 | `seed` | int | particle / grain seed |
 | `shadow_res` | int | shadow-map resolution (default 1024 at >=1024 px, else 768) |
 | `fx` | dict | `ambient`: multiplier on additive FX brightness; `env`: multiplier on environment reflections |
+| `quality` | draft/standard/high/ultra | see [Quality levels](#quality-levels-v22) |
+| `rays`, `flare`, `streaks`, `mist`, `ao`, `look` | see below | [Cinematic effects](#cinematic-effects-v22) |
+| `time_of_day`, `sun_az`, `sun_el`, `clouds`, `soft_shadows` | see below | [Sun and shadows](#sun-time-of-day-and-realistic-shadows-v22) |
 
 Examples: `"bloom": {"strength": 0.4, "threshold": 1.0}`, `"floor": {"a": "#2b3350", "b":
 "#232a44", "checker": 1.0, "rough": 0.4, "metal": 0.2}`, `"floor": false` for floating
 islands and UI art, `"letterbox": 0.0` to remove bars from `epic`/`neon`.
+
+## Quality levels (v2.2)
+
+Every frame can be rendered at four quality levels: `"quality": "draft" | "standard" |
+"high" | "ultra"` on an art entry, `"quality"` at the top of a spec, or
+`make_3d.py --quality high`. Standard is the default and matches v2.1.
+
+| Level | Supersampling | Shadow map | Shadow edge | Ambient occlusion | Light-ray steps | Use for |
+|---|---|---|---|---|---|---|
+| `draft` | 1x | 768 | hard (PCF 3x3) | off | 24 | quick looks while iterating |
+| `standard` | 2x | 1024 | hard (PCF 3x3), soft with a sun | off | 40 | everyday key art |
+| `high` | 3x | 2048 | soft, contact-hardening | 12 samples | 64 | store pages, trailers, portraits |
+| `ultra` | 4x | 3072 | soft, contact-hardening | 20 samples | 96 | print, hero shots (slow) |
+
+Budgets stop a huge frame from running out of memory: supersampling drops a step when
+`width x height x ss²` is over the level's pixel budget. `ss`, `shadow_res` and `ao`
+still override a single setting.
+
+## Cinematic effects (v2.2)
+
+All effects are off unless asked for. A number sets `strength`; a dict sets the options.
+
+| Key | Options | What it does |
+|---|---|---|
+| `rays` | `strength` 0.6, `decay` 0.965, `steps` | god rays / light shafts from the sun or the brightest sky area, blocked by the subject |
+| `flare` | `strength` 0.5 | lens flare ghosts along the line from the sun through the frame centre (only when the sun is in view) |
+| `streaks` | `strength` 0.35, `threshold` 1.6, `color` | anamorphic horizontal streaks on bright lights (neon, lamps, flames) |
+| `mist` | `strength` 0.5, `height` 0.35, `color` | low ground mist that lies in hollows and thins with height |
+| `ao` | samples (int) | screen-space ambient occlusion; `ao_strength` 0.5 |
+| `look` | `teal_orange`, `bleach`, `noir`, `vintage`, `cold`, `warm`, `dreamy` | film look (split toning + contrast + saturation); `look_strength` 0-1 |
+
+```json
+{"model": "castle_tower", "preset": "epic", "quality": "high",
+ "rays": 0.8, "mist": {"strength": 0.5, "height": 0.25}, "look": "teal_orange"}
+```
+
+## Sun, time of day and realistic shadows (v2.2)
+
+Give a shot a clock time and the renderer places a physical sun: `"time_of_day": 17.5`
+(hours, 6 = sunrise, 12 = noon, 18 = sunset). It sets, from the sun's height:
+
+- **direction:** the sun rises on the camera's left, peaks at about 62 degrees and sets on the
+  right, so morning and evening shadows are long and noon shadows are short;
+- **colour:** colour temperature from about 1900 K at the horizon (orange) to 5800 K
+  (white) when high, the sky fill on the opposite side stays blue;
+- **strength:** a low sun is dimmer, the ambient sky light warms and cools with it;
+- **shadow edges:** contact-hardening soft shadows (PCSS). The penumbra grows with the
+  distance between the caster and the ground, like a real sun: sharp where a post meets
+  the floor, soft at the tip of a long evening shadow;
+- **shadow reach:** the shadow map widens for a low sun so long shadows are not cut off;
+- **sun disc:** when the sun is behind the subject it appears in the sky and feeds
+  `rays` and `flare`.
+
+| Key | Meaning |
+|---|---|
+| `time_of_day` | hour 0-24 (sets azimuth and elevation) |
+| `sun_az`, `sun_el` | set the sun direction directly (degrees, azimuth relative to the camera like `key.az`); override `time_of_day` |
+| `clouds` | 0 clear … 1 overcast: dimmer sun, wider softer shadows, greyer sky, more sky light |
+| `soft_shadows` | force soft contact-hardening shadows on (`true`) or off (`false`) |
+
+`cinematic.sun_position(hour)` and `cinematic.sun_light(az, el, clouds)` return the same
+values for your own code. Unity's `GameKitSun` uses the same sun path, so a frame and the
+game agree.
+
+## Camera moves and clips (v2.2)
+
+`cinematic.clip(mesh, "art/hero.webp", 640, 360, preset, move="orbit", frames=36, fps=18)`
+renders a short animated WebP (or GIF by extension). Moves: `orbit` (full turn, set
+`degrees`), `dolly` (side slide), `crane` (rise and tilt down), `push_in` (slow zoom),
+`reveal` (start low and close, pull back and up) and `timelapse` (camera still, the sun
+crosses the sky from `start` to `end` hours, default 7 to 18.5, so the shadows sweep).
+`frames_dir=` also saves the PNG frames for a video editor. In a spec:
+
+```json
+{"model": "cottage", "preset": "golden_hour",
+ "clip": {"move": "timelapse", "frames": 24, "start": 7, "end": 18.5, "width": 640, "height": 360}}
+```
+
+Clips render at `standard` quality (`"quality"` inside `clip` changes it). Use 24-36
+frames at 480-640 px for store previews; GIF is larger and limited to 256 colours.
 
 ## Composing key art
 

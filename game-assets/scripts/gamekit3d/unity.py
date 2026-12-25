@@ -10,6 +10,9 @@ Layout written:
       Editor/GameKitImporter.cs   import settings + materials + prefabs (auto)
       Runtime/GameKitPickup.cs    spin/bob helper for pickup prefabs
       Runtime/GameKitPulse.cs     emission / light pulse helper for flames and lamps
+      Runtime/GameKitSun.cs       directional light that follows the time of day
+      Runtime/GameKitGrassBender.cs  put on the player: grass bends where it walks
+      Editor/ShaderTemplates/     GameKit/Grass shader for Built-in and URP (installed by the importer)
       Models/<name>.obj (+ .mtl)  and Models/LODs/<name>_LOD1.obj ...
       Models/glTF/<name>.glb      (only when glb=True)
       Textures/<set>/<set>_albedo|normal|roughness|ao|height.png
@@ -100,9 +103,16 @@ def _unique_materials(models):
             if nm not in seen:
                 seen[nm] = key
                 kind = "fx" if unlit else ("glass" if alpha < 0.999 else ("emissive" if emis else "lit"))
-                out.append({"name": nm, "color": col, "metallic": float(m.metallic), "roughness": float(m.roughness),
-                            "emissive": emis, "emissive_strength": estr, "alpha": round(alpha, 3),
-                            "unlit": unlit, "double_sided": dbl, "kind": kind})
+                rec = {"name": nm, "color": col, "metallic": float(m.metallic), "roughness": float(m.roughness),
+                       "emissive": emis, "emissive_strength": estr, "alpha": round(alpha, 3),
+                       "unlit": unlit, "double_sided": dbl, "kind": kind}
+                if base.startswith("gk_grass_blade"):
+                    # interactive grass: the importer gives it the GameKit/Grass shader
+                    mi = mesh.materials.index(m)
+                    fv = mesh.f[mesh.fm == mi]
+                    top = float(mesh.v[fv.ravel(), 1].max()) if len(fv) else 0.5
+                    rec.update(kind="grass", blade_height=round(max(0.05, top), 3))
+                out.append(rec)
             m.name = nm
     return out
 
@@ -157,6 +167,11 @@ def export_unity(out_dir, models=None, textures=None, sprites=None, skyboxes=Non
     shutil.copy(os.path.join(UNITY_SRC, "GameKitImporter.cs"), os.path.join(root, "Editor"))
     shutil.copy(os.path.join(UNITY_SRC, "GameKitPickup.cs"), os.path.join(root, "Runtime"))
     shutil.copy(os.path.join(UNITY_SRC, "GameKitPulse.cs"), os.path.join(root, "Runtime"))
+    shutil.copy(os.path.join(UNITY_SRC, "GameKitSun.cs"), os.path.join(root, "Runtime"))
+    shutil.copy(os.path.join(UNITY_SRC, "GameKitGrassBender.cs"), os.path.join(root, "Runtime"))
+    os.makedirs(os.path.join(root, "Editor", "ShaderTemplates"), exist_ok=True)
+    for fn in sorted(os.listdir(os.path.join(UNITY_SRC, "shaders"))):
+        shutil.copy(os.path.join(UNITY_SRC, "shaders", fn), os.path.join(root, "Editor", "ShaderTemplates"))
     with open(os.path.join(root, "README_UNITY.txt"), "w", encoding="utf-8") as f:
         f.write(README)
 

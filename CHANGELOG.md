@@ -2,6 +2,41 @@
 
 Sürümler / versions follow [Semantic Versioning](https://semver.org/).
 
+## 2.2.0 - 2026-12-26
+
+### Yeni / Added
+- **Characters** (`gamekit3d/characters.py`, `"characters"` spec list): rigged, animated
+  humanoids in 8 archetypes and 4 body styles (realistic, heroic, stylized, chibi), built
+  from signed-distance anatomy (new `gamekit3d/sdf.py`, surface nets) with a face on real
+  head proportions, layered outfits, hair, beards and held props. 22-bone skeleton with
+  Unity Humanoid / Mixamo names, skin weights, `idle`, `walk` and `run` clips. Skinned GLB
+  export (`JOINTS_0`/`WEIGHTS_0`, inverse bind matrices, animations), static OBJ, sprite
+  sheets (`walk_sheet`), `pose()`. Guide `references/characters.md`.
+- **Quality levels** `draft | standard | high | ultra` for key art and characters
+  (`"quality"` in a spec or art entry, `make_3d.py --quality`): supersampling, shadow-map
+  size, soft shadows, ambient occlusion, light-ray steps.
+- **Cinematic effects:** `rays` (god rays), `flare`, `streaks` (anamorphic), `mist`
+  (ground mist), `ao` (SSAO), `look` (7 film looks); smooth shading for organic meshes.
+- **Camera clips:** `cinematic.clip()` and `"clip"` art entries write animated WebP/GIF
+  with `orbit`, `dolly`, `crane`, `push_in`, `reveal` and `timelapse` moves.
+- **Physical sun:** `time_of_day`, `sun_az`, `sun_el`, `clouds` set the sun direction,
+  colour temperature, strength, sky and ambient; contact-hardening soft shadows (PCSS)
+  and a wider shadow map for low suns (`soft_shadows` to force on/off).
+- **Interactive grass:** `grass_patch` prop (tileable, `bend=` for trodden paths in
+  renders); Unity `GameKitGrassBender` (bends grass around the player with a fading trail)
+  and the `GameKit/Grass` shader for URP and Built-in, installed by the importer for the
+  active pipeline, with wind sway.
+- **Unity `GameKitSun`:** directional light that follows the time of day (angle, colour
+  temperature, intensity, soft shadows, ambient), used by the demo scene; the demo also
+  adds a grass-bending walker when the kit has grass.
+- Example `examples/cinematic_village.json`.
+
+### Düzeltmeler / Fixed
+- Roof gaps: gable roofs are two slabs that share the ridge exactly, plus a gable fill
+  under the roof (cottage, cabin, well, quest board, mausoleum); the cottage and cabin
+  roofs now cover the full wall depth; the cabin porch roof meets the wall.
+- New `Kit.gable()` helper for gap-free roofs in custom props.
+
 ## 2.1.0 - 2026-12-25
 
 ### Yeni / Added

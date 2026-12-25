@@ -30,7 +30,7 @@ from PIL import Image
 
 from gamekit.palette import rgba
 
-GENERATOR = "gamekit3d 2.1"
+GENERATOR = "gamekit3d 2.2"
 
 
 def srgb_to_linear(c):
@@ -118,11 +118,12 @@ def _geometry(mesh, faces, shading, uv_face=None):
         used, inv = np.unique(tri.ravel(), return_inverse=True)
         pos = mesh.v[used]
         idx = np.asarray(inv).reshape(-1, 3)
-        a, b, c = pos[idx[:, 0]], pos[idx[:, 1]], pos[idx[:, 2]]
-        fn = np.cross(b - a, c - a)
-        nrm = np.zeros_like(pos)
-        for k in range(3):
-            np.add.at(nrm, idx[:, k], fn)
+        # normals from the WHOLE mesh, so material borders on one surface show no seam
+        vn = getattr(mesh, "vn", None)
+        if vn is None or len(vn) != len(mesh.v):
+            from .mesh import vertex_normals
+            vn = vertex_normals(mesh)
+        nrm = np.asarray(vn, np.float64)[used]
         nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-12)
         nrm = nrm.astype(np.float32)
         pos = pos.astype(np.float32)
@@ -174,6 +175,13 @@ def palette_texture(materials, cell=8):
 
 # --------------------------------------------------------------- materials --
 
+def _shading_for(mesh, mat, shading):
+    """Smooth for organic meshes/materials (characters), else the requested shading."""
+    if getattr(mesh, "smooth", False) or getattr(mat, "smooth", False):
+        return "smooth"
+    return shading
+
+
 def _is_painted(mat):
     return getattr(mat, "texture", None) == "painted"
 
@@ -219,7 +227,12 @@ def _gltf_material(m, exts):
 # -------------------------------------------------------------------- GLB ---
 
 def write_glb(mesh, path, shading="flat", mode="materials", name=None, extras=None):
-    """Write `mesh` as a binary glTF 2.0 file. Returns `path`."""
+    """Write `mesh` as a binary glTF 2.0 file. Returns `path`.
+
+    A rigged character (mesh.skin from gamekit3d.characters) is written skinned, with its
+    skeleton and animation clips (mesh.anims)."""
+    if getattr(mesh, "skin", None) is not None:
+        return write_glb_skinned(mesh, path, name=name, extras=extras)
     name = name or mesh.name
     mats = mesh.materials or []
     blob = bytearray()
@@ -314,12 +327,138 @@ def write_glb(mesh, path, shading="flat", mode="materials", name=None, extras=No
             faces = np.nonzero(mesh.fm == k)[0]
             if not len(faces):
                 continue
-            pos, nrm, idx, uv = _geometry(mesh, faces, shading)
+            pos, nrm, idx, uv = _geometry(mesh, faces, _shading_for(mesh, m, shading))
             gm.append(_gltf_material(m, exts))
             prims.append(add_prim(pos, nrm, idx, uv, len(gm) - 1))
         gltf["materials"] = gm
     gltf["meshes"] = [{"name": name, "primitives": prims, "extras": {"triangles": stats["triangles"],
                                                                     "vertices": stats["vertices"]}}]
+    if exts:
+        gltf["extensionsUsed"] = sorted(exts)
+    while len(blob) % 4:
+        blob.append(0)
+    gltf["buffers"] = [{"byteLength": len(blob)}]
+    gltf["bufferViews"] = views
+    gltf["accessors"] = accessors
+    js = json.dumps(gltf, separators=(",", ":")).encode("utf-8")
+    js += b" " * ((4 - len(js) % 4) % 4)
+    total = 12 + 8 + len(js) + 8 + len(blob)
+    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(struct.pack("<III", 0x46546C67, 2, total))
+        f.write(struct.pack("<II", len(js), 0x4E4F534A) + js)
+        f.write(struct.pack("<II", len(blob), 0x004E4942) + bytes(blob))
+    return path
+
+
+def write_glb_skinned(mesh, path, name=None, extras=None):
+    """Skinned glTF: one primitive per material with JOINTS_0 / WEIGHTS_0, a joint hierarchy
+    (Unity / Mixamo humanoid names), inverse bind matrices and one animation per clip."""
+    name = name or mesh.name
+    sk = mesh.skin
+    blob = bytearray()
+    views, accessors, exts = [], [], set()
+
+    def add_view(data, target=None):
+        while len(blob) % 4:
+            blob.append(0)
+        off = len(blob)
+        blob.extend(data)
+        v = {"buffer": 0, "byteOffset": off, "byteLength": len(data)}
+        if target:
+            v["target"] = target
+        views.append(v)
+        return len(views) - 1
+
+    def add_acc(arr, ctype, typ, target=None, minmax=False):
+        arr = np.ascontiguousarray(arr)
+        vi = add_view(arr.tobytes(), target)
+        acc = {"bufferView": vi, "componentType": ctype, "count": int(arr.shape[0]), "type": typ}
+        if minmax:
+            flat = arr.reshape(arr.shape[0], -1)
+            acc["min"] = [float(x) for x in flat.min(0)]
+            acc["max"] = [float(x) for x in flat.max(0)]
+        accessors.append(acc)
+        return len(accessors) - 1
+
+    from .mesh import vertex_normals
+    vn = getattr(mesh, "vn", None)
+    if vn is None or len(vn) != len(mesh.v):
+        vn = vertex_normals(mesh)
+    J = np.asarray(sk["joints"], np.uint16).copy()
+    Wt = np.asarray(sk["weights"], np.float32).copy()
+    J[Wt <= 0] = 0
+    Wt = Wt / np.maximum(Wt.sum(1, keepdims=True), 1e-9)
+    prims, gm = [], []
+    for k, m in enumerate(mesh.materials):
+        faces = np.nonzero(mesh.fm == k)[0]
+        if not len(faces):
+            continue
+        tri = mesh.f[faces]
+        if _shading_for(mesh, m, "flat") == "smooth":
+            src, inv = np.unique(tri.ravel(), return_inverse=True)
+            idx = np.asarray(inv, np.uint32)
+            nrm = np.asarray(vn, np.float64)[src]
+        else:
+            src = tri.ravel()
+            idx = np.arange(len(src), dtype=np.uint32)
+            a, b, c = mesh.v[tri[:, 0]], mesh.v[tri[:, 1]], mesh.v[tri[:, 2]]
+            fn = np.cross(b - a, c - a)
+            nrm = np.repeat(fn / np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12), 3, axis=0)
+        nrm = (nrm / np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-12)).astype(np.float32)
+        pos = mesh.v[src].astype(np.float32)
+        it = (5125, idx) if len(pos) > 65535 else (5123, idx.astype(np.uint16))
+        attrs = {"POSITION": add_acc(pos, 5126, "VEC3", 34962, True), "NORMAL": add_acc(nrm, 5126, "VEC3", 34962),
+                 "JOINTS_0": add_acc(J[src], 5123, "VEC4", 34962), "WEIGHTS_0": add_acc(Wt[src], 5126, "VEC4", 34962)}
+        gm.append(_gltf_material(m, exts))
+        prims.append({"attributes": attrs, "indices": add_acc(it[1], it[0], "SCALAR", 34963), "material": len(gm) - 1,
+                      "mode": 4})
+    bones, parents = sk["bones"], sk["parents"]
+    rest = np.asarray(sk["joints_pos"], np.float64)
+    nb = len(bones)
+    nodes = [{"name": name, "mesh": 0, "skin": 0}]
+    for b in range(nb):
+        t = rest[b] - (rest[parents[b]] if parents[b] >= 0 else 0)
+        nd = {"name": bones[b], "translation": [float(x) for x in t]}
+        kids = [1 + c for c in range(nb) if parents[c] == b]
+        if kids:
+            nd["children"] = kids
+        nodes.append(nd)
+    roots = [1 + b for b in range(nb) if parents[b] < 0]
+    ibm = np.zeros((nb, 16), np.float32)
+    for b in range(nb):
+        M = np.eye(4)
+        M[:3, 3] = -rest[b]
+        ibm[b] = M.T.reshape(-1)                      # column-major
+    skin = {"name": name + "_skeleton", "joints": [1 + b for b in range(nb)], "skeleton": roots[0],
+            "inverseBindMatrices": add_acc(ibm, 5126, "MAT4")}
+    anims = []
+    for clip, an in (getattr(mesh, "anims", None) or {}).items():
+        samplers, channels = [], []
+        for bone, tr in an["tracks"].items():
+            if bone not in bones:
+                continue
+            node = 1 + bones.index(bone)
+            for path_, key, typ in (("rotation", "rotation", "VEC4"), ("translation", "translation", "VEC3")):
+                if key not in tr:
+                    continue
+                times, vals = tr[key]
+                ti = add_acc(np.asarray(times, np.float32), 5126, "SCALAR", None, True)
+                vals = np.asarray(vals, np.float32)
+                if key == "translation" and parents[bones.index(bone)] >= 0:
+                    vals = vals - rest[parents[bones.index(bone)]].astype(np.float32)
+                vi = add_acc(vals, 5126, typ)
+                samplers.append({"input": ti, "output": vi, "interpolation": "LINEAR"})
+                channels.append({"sampler": len(samplers) - 1, "target": {"node": node, "path": path_}})
+        if channels:
+            anims.append({"name": clip, "samplers": samplers, "channels": channels})
+    gltf = {"asset": {"version": "2.0", "generator": GENERATOR}, "scene": 0,
+            "scenes": [{"nodes": [0] + roots}], "nodes": nodes,
+            "meshes": [{"name": name, "primitives": prims}], "skins": [skin], "materials": gm}
+    if extras:
+        gltf["asset"]["extras"] = extras
+    if anims:
+        gltf["animations"] = anims
     if exts:
         gltf["extensionsUsed"] = sorted(exts)
     while len(blob) % 4:
@@ -357,7 +496,7 @@ def write_obj(mesh, path, shading="flat", extras=None):
         faces = np.nonzero(mesh.fm == k)[0]
         if not len(faces):
             continue
-        pos, nrm, idx, uv = _geometry(mesh, faces, "flat" if tex_name else shading)
+        pos, nrm, idx, uv = _geometry(mesh, faces, "flat" if (tex_name and _is_painted(m)) else _shading_for(mesh, m, shading))
         if tex_name and not _is_painted(m):
             uv = None
         lines.append("usemtl " + m.name)
@@ -517,6 +656,7 @@ def read_glb_summary(path):
             "primitives": sum(len(m["primitives"]) for m in js["meshes"]), "degenerate": degen,
             "normals_bad": bad_nrm, "bounds_min": lo.round(3).tolist(), "bounds_max": hi.round(3).tolist(),
             "bytes": len(data), "extensions": sorted(ext_used),
+            "skins": len(js.get("skins", [])), "animations": len(js.get("animations", [])),
             "unlit": sum(1 for m in mats if "KHR_materials_unlit" in m.get("extensions", {})),
             "blend": sum(1 for m in mats if m.get("alphaMode") == "BLEND"),
             "emissive": sum(1 for m in mats if any(x > 0 for x in m.get("emissiveFactor", [0, 0, 0])))}

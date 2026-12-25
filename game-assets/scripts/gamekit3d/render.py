@@ -143,6 +143,30 @@ def render(mesh, size=512, yaw=35, pitch=22, fov=28, ortho=False, ss=2, outline=
         else:
             tshade = hemi + diff * 0.95 + fill
 
+    msmooth = np.array([bool(getattr(m, "smooth", False)) for m in mesh.materials], bool)
+    fsmooth = (msmooth[mesh.fm] if nm else np.zeros(len(tri), bool)) | bool(getattr(mesh, "smooth", False))
+    if fsmooth.any():
+        vn = getattr(mesh, "vn", None)
+        if vn is None or len(vn) != len(mesh.v):
+            from .mesh import vertex_normals
+            vn = vertex_normals(mesh)
+        vn = np.asarray(vn, np.float64)
+
+    def shade_px(nrm, i):
+        """Per-pixel lighting with interpolated normals (smooth faces)."""
+        nrm = nrm / np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-12)
+        d = np.clip(nrm @ L, 0, 1)
+        if toon:
+            d = np.where(d > 0.45, 1.0, 0.45)
+        fl = np.clip(nrm @ L2, 0, 1) * 0.25
+        he = 0.30 + 0.18 * nrm[:, 1]
+        sp = (np.clip(nrm @ hvec, 0, 1) ** 40) * (1 - rough[mesh.fm[i]]) * 0.6
+        ri = (1 - np.clip(nrm @ view, 0, 1)) ** 3 * 0.15
+        c = base[mesh.fm[i]][None, :] * (he + d * 0.95 + fl)[:, None] + (sp + ri)[:, None]
+        if mstrength[mesh.fm[i]] > 0:
+            c = c + base[mesh.fm[i]][None, :] * mstrength[mesh.fm[i]] * 0.55
+        return c
+
     P = V[tri]                                           # (M, 3, 3)
     facing = ((P[:, 1, 0] - P[:, 0, 0]) * (P[:, 2, 1] - P[:, 0, 1]) -
               (P[:, 1, 1] - P[:, 0, 1]) * (P[:, 2, 0] - P[:, 0, 0])) < 0   # CCW in world -> CW in screen (y down)
@@ -186,6 +210,11 @@ def render(mesh, size=512, yaw=35, pitch=22, fov=28, ortho=False, ss=2, outline=
             uu = (w0 * uvc[0, 0] + w1 * uvc[1, 0] + w2 * uvc[2, 0]) * tw - 0.5
             vv = (w0 * uvc[0, 1] + w1 * uvc[1, 1] + w2 * uvc[2, 1]) * th - 0.5
             img[y0:y1 + 1, x0:x1 + 1][hit] = _sample(tex_lin, uu, vv) * tshade[i]
+        elif fsmooth[i]:
+            w0, w1, w2 = bb[6][hit], bb[7][hit], bb[8][hit]
+            t = tri[i]
+            nrm = w0[:, None] * vn[t[0]] + w1[:, None] * vn[t[1]] + w2[:, None] * vn[t[2]]
+            img[y0:y1 + 1, x0:x1 + 1][hit] = shade_px(nrm, i)
         else:
             img[y0:y1 + 1, x0:x1 + 1][hit] = col[i]
         alpha[y0:y1 + 1, x0:x1 + 1][hit] = 1.0

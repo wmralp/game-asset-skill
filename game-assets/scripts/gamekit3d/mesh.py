@@ -21,10 +21,12 @@ class Material:
                       alpha < 1 but unlit=False is ordinary alpha-blended glass/ice.
     double_sided      True = visible from both sides (leaves, cloth, FX)
     texture           optional name of a PBR texture set (see references/3d-guide.md)
+    smooth            True = smooth-shaded (organic parts: skin, cloth, hair of characters)
     """
 
     def __init__(self, name, color, roughness=0.8, metallic=0.0, emissive=None,
-                 emissive_strength=1.0, alpha=1.0, unlit=False, double_sided=False, texture=None):
+                 emissive_strength=1.0, alpha=1.0, unlit=False, double_sided=False, texture=None,
+                 smooth=False):
         self.name = name
         self.color = color            # sRGB hex or (r, g, b)
         self.roughness = roughness
@@ -35,6 +37,7 @@ class Material:
         self.unlit = bool(unlit)
         self.double_sided = bool(double_sided)
         self.texture = texture
+        self.smooth = bool(smooth)
 
     @property
     def fx(self):
@@ -55,6 +58,8 @@ class Mesh:
         self.uv = None                # optional per-vertex UVs, shape (len(v), 2), glTF origin (top-left)
         self.texture = None           # optional baked base-colour image (PIL), see painted.bake()
         self.tex_unlit = False        # True = the texture already holds the lighting (hand-painted)
+        self.smooth = False           # True = organic surface: smooth-shade (characters)
+        self.vn = None                # optional per-vertex normals (len(v), 3)
 
     # ---- transforms (all return self for chaining) -----------------------
     def translate(self, x=0, y=0, z=0):
@@ -65,6 +70,7 @@ class Mesh:
         sy = sx if sy is None else sy
         sz = sx if sz is None else sz
         self.v = self.v * np.array([sx, sy, sz])
+        self.vn = None
         if sx * sy * sz < 0:
             self.f = self.f[:, ::-1].copy()
         return self
@@ -76,6 +82,8 @@ class Mesh:
              "y": [[c, 0, s], [0, 1, 0], [-s, 0, c]],
              "z": [[c, -s, 0], [s, c, 0], [0, 0, 1]]}[axis]
         self.v = self.v @ np.array(R).T
+        if self.vn is not None:
+            self.vn = self.vn @ np.array(R).T
         return self
 
     def set_material(self, index):
@@ -88,6 +96,11 @@ class Mesh:
         m.uv = None if self.uv is None else self.uv.copy()
         m.texture = self.texture
         m.tex_unlit = self.tex_unlit
+        m.smooth = self.smooth
+        m.vn = None if self.vn is None else self.vn.copy()
+        for k in ("skin", "anims"):
+            if hasattr(self, k):
+                setattr(m, k, getattr(self, k))
         return m
 
     def flip(self):
@@ -101,6 +114,7 @@ class Mesh:
         s = [1.0, 1.0, 1.0]
         s[i] = -1.0
         self.v = self.v * np.array(s)
+        self.vn = None
         self.f = self.f[:, ::-1].copy()
         return self
 
@@ -112,10 +126,12 @@ class Mesh:
             if np.linalg.det(M[:3, :3]) < 0:
                 self.f = self.f[:, ::-1].copy()
             self.v = v
+            self.vn = None
         elif M.shape == (3, 3):
             if np.linalg.det(M) < 0:
                 self.f = self.f[:, ::-1].copy()
             self.v = self.v @ M.T
+            self.vn = None
         else:
             raise ValueError("matrix must be 3x3 or 4x4")
         return self
@@ -132,6 +148,8 @@ class Mesh:
         self.v = self.v[first]
         if self.uv is not None:
             self.uv = self.uv[first]
+        if self.vn is not None and len(self.vn) == len(inv):
+            self.vn = self.vn[first]
         self.f = inv[self.f]
         keep = (self.f[:, 0] != self.f[:, 1]) & (self.f[:, 1] != self.f[:, 2]) & (self.f[:, 0] != self.f[:, 2])
         self.f, self.fm = self.f[keep], self.fm[keep]
@@ -202,6 +220,18 @@ class Mesh:
         return len(self.f)
 
 
+def vertex_normals(mesh):
+    """Area-weighted per-vertex normals (for smooth shading)."""
+    v, f = mesh.v, mesh.f
+    if not len(f):
+        return np.zeros_like(v)
+    fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    n = np.zeros_like(v)
+    for k in range(3):
+        np.add.at(n, f[:, k], fn)
+    return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+
+
 def merge(*meshes, name="mesh"):
     """Join meshes; materials are de-duplicated by name (same name = shared slot).
 
@@ -218,7 +248,8 @@ def merge(*meshes, name="mesh"):
         remap = []
         for mat in (m.materials or [Material("default", "#CCCCCC")]):
             key = (mat.name, str(mat.color), round(mat.roughness, 3), round(mat.metallic, 3), mat.emissive,
-                   round(mat.emissive_strength, 3), round(mat.alpha, 3), mat.unlit, mat.double_sided, mat.texture)
+                   round(mat.emissive_strength, 3), round(mat.alpha, 3), mat.unlit, mat.double_sided, mat.texture,
+                   getattr(mat, "smooth", False))
             nm = mat.name
             k = 2
             while nm in index and index[nm][0] != key:

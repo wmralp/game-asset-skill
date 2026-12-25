@@ -127,8 +127,7 @@ def mausoleum(palette=None, stone="stone", stone_dark="stone_dark", iron="iron",
             roughness=0.9)
     k.sphere("maus_emblem", stone_dark, 0.14, at=(0, 2.76, 0.93), subdiv=0, scale=(1.0, 1.15, 0.4), roughness=0.9)
     # roof slabs
-    for sx in (-1, 1):
-        k.box("maus_roof", roof, 1.62, 0.1, 2.24, at=(sx * 0.56, 2.82, -0.1), rot=("z", -sx * 26), bevel=0.03, roughness=0.94)
+    k.gable("maus_roof", roof, 3.18, 2.47, 1.3, 2.24, thick=0.1, along="z", eave=0.04, at=(0, 0, -0.1), roughness=0.94)
     # door: stone frame, dark arch, iron bars and lock
     k.prism("maus_door_frame", stone_dark, rounded_rect_outline(1.1, 1.62, 0.4, 4), 0.16, at=(0, 1.11, 0.76), bevel=0.04,
             roughness=0.92)

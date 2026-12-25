@@ -39,7 +39,7 @@ pure white or pure black except tiny outlines.
 | Furniture | `bench`, `tea_table`, `bookshelf`, `bed`, `sofa` | small (1200), `box` (tea_table also `box`) |
 | Decor | `lantern_post`, `mailbox`, `flower_pot`, `scarecrow`, `hanging_sign` | mostly small; `mailbox` tiny; `hanging_sign` has no collider (hangs from a wall) |
 | Garden & farm | `garden_plot`, `wheelbarrow` | medium / small; `wheelbarrow` hull |
-| Nature | `bush`, `tree_stump` | tiny `hull` / small `cyl` |
+| Nature | `bush`, `tree_stump`, `grass_patch` (interactive in Unity) | tiny `hull` / small `cyl` |
 | Emissive FX | `campfire` | tiny `cyl`, additive flame + soft halo |
 | Borrow from `classic` | `pine_tree`, `round_tree`, `rock`, `mushroom`, `crate`, `barrel`, `chest`, `fence` | mix freely on the `cozy` palette |
 

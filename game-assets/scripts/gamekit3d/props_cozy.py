@@ -28,23 +28,19 @@ def _window(k, palette, x, y, z, w=0.5, h=0.5, glow="glow", frame="wood_dark", f
 
 
 def _roof_gable(k, palette, ridge_y, eave_y, half_span, depth, roof="terracotta", thick=0.12, overhang=0.3,
-                ridge_along="z"):
-    """Two sloped roof slabs + ridge cap. Ridge runs along Z (default) or X."""
-    rise = ridge_y - eave_y
-    length = math.hypot(half_span, rise)
-    ang = math.degrees(math.atan2(rise, half_span))
-    d = depth + overhang * 2
-    for s in (-1, 1):
-        cx = s * half_span / 2
-        cy = (ridge_y + eave_y) / 2 + thick * 0.5
-        if ridge_along == "z":
-            k.box("roof", roof, length, thick, d, at=(cx, cy, 0), rot=("z", -s * ang), bevel=0.02, roughness=0.85)
-        else:
-            k.box("roof", roof, d, thick, length, at=(0, cy, cx), rot=("x", s * ang), bevel=0.02, roughness=0.85)
-    if ridge_along == "z":
-        k.box("roof_ridge", k.shade(roof, -0.12), 0.2, 0.1, d + 0.04, at=(0, ridge_y - 0.02, 0), bevel=0.03)
-    else:
-        k.box("roof_ridge", k.shade(roof, -0.12), d + 0.04, 0.1, 0.2, at=(0, ridge_y - 0.02, 0), bevel=0.03)
+                ridge_along="z", eave=0.08, gable=None):
+    """Two sloped roof slabs + ridge cap, built so nothing leaks light: the slabs are
+    extruded quads that share the ridge line exactly, and ``gable=(color, half_width,
+    wall_top, wall_depth)`` fills the triangle under the roof down to the wall top."""
+    slope = (ridge_y - eave_y) / half_span
+    k.gable("roof", roof, ridge_y, eave_y, half_span, depth * 2 + overhang * 2, thick=thick, along=ridge_along,
+            eave=eave, ridge=k.shade(roof, -0.12), roughness=0.85)
+    rot = None if ridge_along == "z" else ("y", 90)
+    if gable:
+        color, w, wall_top, wall_d = gable
+        yw = ridge_y - slope * w + 0.01            # tuck 1 cm under the slab
+        k.prism("gable", color, [(-w, wall_top - 0.02), (w, wall_top - 0.02), (w, yw), (0.0, ridge_y + 0.01), (-w, yw)],
+                wall_d, rot=rot, roughness=0.85)
 
 
 def _flower(k, x, y, z, color, stem=0.16, scale=1.0):
@@ -82,14 +78,13 @@ def cottage(palette=None, wall="cream", roof="terracotta", wood="wood_dark", sto
     k = Kit(palette)
     k.box("foundation", stone, 3.3, 0.24, 2.7, at=(0, 0, 0), bevel=0.05, roughness=0.9)
     k.box("wall", wall, 3.0, 1.7, 2.4, at=(0, 0.24, 0), bevel=0.035, roughness=0.85)
-    k.prism("wall", wall, [(-1.5, 0), (1.5, 0), (0, 1.45)], 2.4, at=(0, 1.94, 0), roughness=0.85)
     for sx in (-1, 1):
         for sz in (-1, 1):
             k.box("timber", wood, 0.15, 1.7, 0.15, at=(sx * 1.45, 0.24, sz * 1.15), bevel=0.02)
     k.box("timber", wood, 3.08, 0.13, 2.48, at=(0, 1.94, 0), bevel=0.02)
     k.box("timber", wood, 0.13, 1.64, 0.1, at=(0, 0.27, 1.21))
     # roof: ridge along Z, half-span 1.92, ridge 3.5, eave 1.98
-    _roof_gable(k, palette, 3.52, 1.96, 1.92, 1.2, roof=roof)
+    _roof_gable(k, palette, 3.52, 1.96, 1.92, 1.2, roof=roof, gable=(wall, 1.5, 1.94, 2.4))
     # chimney
     k.box("chimney", stone, 0.42, 1.25, 0.42, at=(0.95, 2.6, -0.55), bevel=0.03, roughness=0.9)
     k.box("chimney_cap", stone, 0.52, 0.1, 0.52, at=(0.95, 3.85, -0.55), bevel=0.03, roughness=0.9)
@@ -124,13 +119,15 @@ def cabin(palette=None, log="wood", roof="wood_dark", stone="stone", glow="glow"
         k.cyl("log_wall", k.shade(log, -0.05 * ((r + 1) % 2)), 0.14, 2.4, at=(-1.42 - xo * 0.4, y + 0.14, -1.2), rot=("x", 90), seg=7)
     k.box("cabin_core", k.shade(log, 0.1), 2.9, 1.62, 2.22, at=(0, 0.24, 0), roughness=0.85)
     top = 0.22 + rows * (h + 0.02)
-    k.prism("gable", k.shade(log, 0.08), [(-1.55, 0), (1.55, 0), (0, 1.25)], 2.62, at=(0, top, 0), roughness=0.85)
-    _roof_gable(k, palette, top + 1.42, top + 0.04, 1.95, 1.31, roof=roof, thick=0.14, overhang=0.42)
+    _roof_gable(k, palette, top + 1.42, top + 0.04, 1.95, 1.31, roof=roof, thick=0.14, overhang=0.42,
+                gable=(k.shade(log, 0.08), 1.55, top, 2.62))
     # porch: two posts + small sloped roof + deck
     k.box("porch_deck", stone, 3.2, 0.12, 1.0, at=(0, 0, 1.85), bevel=0.03, roughness=0.9)
     for sx in (-1.35, 1.35):
         k.cyl("porch_post", log, 0.075, 1.85, at=(sx, 0.12, 2.25), seg=7)
-    k.box("porch_roof", roof, 3.3, 0.1, 1.25, at=(0, 2.02, 1.9), rot=("x", 16), bevel=0.02, roughness=0.85)
+    zb, yb, zf, yf = 1.28, top + 0.22, 2.55, 1.96
+    k.prism("porch_roof", roof, [(zb, yb), (zf, yf), (zf, yf + 0.1), (zb, yb + 0.1)], 3.3, rot=("y", -90),
+            bevel=0.015, roughness=0.85)
     # door + window + lantern
     k.box("door", k.shade(roof, 0.1), 0.68, 1.15, 0.1, at=(0.0, 0.24, 1.2), bevel=0.03, roughness=0.6)
     k.sphere("door_knob", "gold", 0.04, at=(0.22, 0.88, 1.27), subdiv=0, metallic=0.9, roughness=0.3)
@@ -153,9 +150,10 @@ def well(palette=None, stone="stone", wood="wood", roof="terracotta", water="wat
         k.box("well_post", wood, 0.11, 1.75, 0.11, at=(sx, 0, 0), bevel=0.02)
     k.box("well_beam", wood, 1.5, 0.1, 0.1, at=(0, 1.72, 0), bevel=0.02)
     # roof ridge along X
-    for s in (-1, 1):
-        k.box("well_roof", roof, 1.9, 0.08, 0.86, at=(0, 2.12, s * 0.36), rot=("x", s * 38), bevel=0.02, roughness=0.85)
-    k.box("well_ridge", k.shade(roof, -0.12), 1.94, 0.08, 0.14, at=(0, 2.36, 0), bevel=0.02)
+    k.gable("well_roof", roof, 2.42, 1.9, 0.68, 1.9, thick=0.08, along="x", eave=0.05,
+            ridge=k.shade(roof, -0.12), roughness=0.85)
+    for sx in (-0.62, 0.62):                  # posts carry on up to the ridge, so the roof sits on them
+        k.box("well_post", wood, 0.11, 0.69, 0.11, at=(sx, 1.74, 0), bevel=0.02)
     # axle, crank, rope, bucket
     k.cyl("well_axle", wood, 0.06, 1.42, at=(-0.71, 1.52, 0), rot=("z", -90), seg=8)
     k.cyl("well_crank", iron, 0.03, 0.22, at=(0.74, 1.52, 0), rot=("z", -90), seg=6, metallic=0.8, roughness=0.4)
@@ -553,3 +551,86 @@ PROPS_COZY = {
     "scarecrow": scarecrow, "wheelbarrow": wheelbarrow, "tree_stump": tree_stump, "tea_table": tea_table,
     "hanging_sign": hanging_sign, "bush": bush,
 }
+
+
+def grass_patch(palette=None, leaf="leaf", leaf_dark="leaf_dark", size=2.0, density=260, height=0.42, seed=3,
+                bend=None, wind=0.0):
+    """Tileable patch of grass blades (size x size m) for ground cover.
+
+    Every blade is a 3-segment tapered strip, root at y=0, so engines can bend it by height:
+    the Unity export gives it the GameKit/Grass shader, which bends the blades away from
+    whatever carries a GameKitGrassBender (the player, NPCs) and lets them spring back.
+    bend  optional static bends for renders, e.g. [(x, z, radius)] flattens a trodden path
+          (each entry pushes blades outward and down, strongest at the centre).
+    wind  0..1 static lean in +X for a windswept look in renders.
+    Materials are named grass_blade / grass_blade_dry so the Unity importer knows them.
+    """
+    import numpy as np
+    from .mesh import Mesh
+    rng = np.random.default_rng(seed)
+    n = int(max(1, density) * size * size)
+    xs = rng.uniform(-size / 2, size / 2, n)
+    zs = rng.uniform(-size / 2, size / 2, n)
+    hs = height * rng.uniform(0.55, 1.15, n)
+    ws = rng.uniform(0.018, 0.032, n)
+    ang = rng.uniform(0, 2 * math.pi, n)
+    lean = rng.uniform(0.05, 0.35, n)
+    lean_a = rng.uniform(0, 2 * math.pi, n)
+    dry = rng.random(n) < 0.22
+    bend = list(bend or [])
+    out = {False: ([], []), True: ([], [])}
+    seg_t = np.array([0.0, 0.38, 0.72, 1.0])
+    seg_w = np.array([1.0, 0.82, 0.5, 0.0])
+    for i in range(n):
+        ca, sa = math.cos(ang[i]), math.sin(ang[i])
+        lx, lz = math.cos(lean_a[i]) * lean[i] + wind * 0.8, math.sin(lean_a[i]) * lean[i]
+        bx = bz = 0.0
+        down = 0.0
+        for (px, pz, pr) in bend:
+            dx, dz = xs[i] - px, zs[i] - pz
+            d = math.hypot(dx, dz)
+            f = max(0.0, 1.0 - d / pr)
+            f = f * f * (3 - 2 * f)
+            if d > 1e-4:
+                bx += dx / d * f * 1.1
+                bz += dz / d * f * 1.1
+            down = max(down, f)
+        V, F = out[bool(dry[i])]
+        base = sum(len(v) for v in [V]) and len(V)
+        k0 = len(V)
+        for t, w in zip(seg_t, seg_w):
+            t2 = t * t
+            ox = (lx + bx) * t2 * hs[i]
+            oz = (lz + bz) * t2 * hs[i]
+            y = hs[i] * t * (1.0 - 0.62 * down * t)
+            # keep the blade length roughly constant when it bends
+            lat = math.hypot(ox, oz)
+            if lat > 1e-6:
+                y = max(0.02 * t, min(y, math.sqrt(max((hs[i] * t) ** 2 - lat * lat * 0.6, 0.0))))
+            hw = ws[i] * w
+            V.append((xs[i] + ox - ca * hw, y, zs[i] + oz - sa * hw))
+            if w > 0:
+                V.append((xs[i] + ox + ca * hw, y, zs[i] + oz + sa * hw))
+        # strip: v0 v1 | v2 v3 | v4 v5 | tip v6
+        F += [(k0, k0 + 1, k0 + 3), (k0, k0 + 3, k0 + 2),
+              (k0 + 2, k0 + 3, k0 + 5), (k0 + 2, k0 + 5, k0 + 4),
+              (k0 + 4, k0 + 5, k0 + 6)]
+    k = Kit(palette)
+    for is_dry, (V, F) in out.items():
+        if not V:
+            continue
+        col = k.shade(leaf, 0.12) if is_dry else leaf
+        if is_dry:
+            col = k.shade("wheat", 0.0) if palette is not None and _has(palette, "wheat") else k.shade(leaf, 0.22)
+        k.add(Mesh(V, F, name="grass"), "grass_blade_dry" if is_dry else "grass_blade", col,
+              double_sided=True, roughness=0.9)
+    k.box("grass_soil", leaf_dark, size, 0.02, size, at=(0, -0.019, 0), roughness=0.95)
+    return k.merge("grass_patch")
+
+
+def _has(palette, name):
+    try:
+        palette[name]
+        return True
+    except Exception:
+        return False

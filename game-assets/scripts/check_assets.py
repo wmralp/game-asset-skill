@@ -86,9 +86,16 @@ def check_glb(path, root):
         return rel, [("ERROR", "cannot parse GLB: %s" % e)], None
     size = np.array(s["bounds_max"]) - np.array(s["bounds_min"])
     tris = max(1, s["triangles"])
-    if s["triangles"] > 20000:
+    skinned = bool(s.get("skins"))
+    if skinned:
+        # rigged characters: PC/console heroes are fine up to ~80k, mobile wants draft quality (<30k)
+        if s["triangles"] > 80000:
+            msgs.append(("WARN", "%d triangles: heavy even for a hero character (aim < 80k, mobile < 30k)" % s["triangles"]))
+        elif s["triangles"] > 30000:
+            msgs.append(("INFO", "%d triangles: character for PC/console; use quality \"draft\" for mobile" % s["triangles"]))
+    elif s["triangles"] > 20000:
         msgs.append(("WARN", "%d triangles: heavy for a mobile prop (aim < 5k)" % s["triangles"]))
-    elif s["triangles"] > 5000:
+    elif s["triangles"] > 5000 and not skinned:
         msgs.append(("INFO", "%d triangles" % s["triangles"]))
     if s["degenerate"] > 0:
         msgs.append(("WARN", "%d zero-area triangles (%d%% of the mesh): degenerate - remove them" % (
@@ -211,7 +218,7 @@ def check_unity_manifest(root, path):
     for mat in man.get("materials", []):
         if mat.get("kind") == "painted" and not _exists(os.path.dirname(path), mat.get("texture") or "?"):
             msgs.append(("ERROR", "unity manifest: painted material %r misses its texture %s" % (mat.get("name"), mat.get("texture"))))
-        if mat.get("kind") not in ("lit", "emissive", "glass", "fx", "painted"):
+        if mat.get("kind") not in ("lit", "emissive", "glass", "fx", "painted", "grass"):
             msgs.append(("ERROR", "unity manifest: material %r has unknown kind %r" % (mat.get("name"), mat.get("kind"))))
         if mat.get("kind") == "fx" and not mat.get("unlit"):
             msgs.append(("ERROR", "unity manifest: fx material %r is not unlit" % mat.get("name")))

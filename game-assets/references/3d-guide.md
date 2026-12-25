@@ -1,7 +1,7 @@
 # 3D assets (gamekit3d 2.0)
 
 Low-poly, palette-coloured game assets built entirely in Python (numpy + Pillow, no GPU, no
-Blender): **160 ready-made props in 9 genres**, custom models composed from primitives,
+Blender): **161 ready-made props in 9 genres**, custom models composed from primitives,
 optimized `.glb` / `.obj` export with automatic LODs, 16 seamless PBR texture sets, 9
 procedural skyboxes, sprite renders, **cinematic key art** and a **drop-in Unity `GameKit`
 folder**.
@@ -163,7 +163,7 @@ Shared FX helpers (`gamekit3d.props`):
   `vertical=True`).
 - `k.fx(...)` with a `disc` or `quad` for portals, rune circles, beams and pads.
 
-## Props (160 in 9 genres)
+## Props (161 in 9 genres)
 
 `gamekit3d.catalog`:
 
@@ -315,7 +315,7 @@ skybox entry: `zenith`, `horizon`, `ground`, `sun`, `sun_dir`, `clouds`, `cloud_
 
 ```bash
 python3 scripts/make_3d.py examples/genres/cozy.json        # full starter kit
-python3 scripts/make_3d.py --list                           # all 160 props by genre
+python3 scripts/make_3d.py --list                           # all 161 props by genre
 python3 scripts/make_3d.py --presets                        # 14 cinematic presets + aliases
 python3 scripts/make_3d.py spec.json --only cottage,well --no-art --no-preview
 ```

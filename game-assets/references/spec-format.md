@@ -111,7 +111,7 @@ stop the build with the list of valid names (prop errors also suggest close matc
 
 | Key | Meaning |
 |---|---|
-| `prop` | **required** - a catalog prop name (160 props, `--list`) or `"scene"` |
+| `prop` | **required** - a catalog prop name (161 props, `--list`) or `"scene"` |
 | `name` | model name and file name; defaults to the prop name. Must be unique; use lowercase `snake_case` |
 | `at` | `[x, y, z]` translation in metres, applied last |
 | `rotate` | `22` (degrees around Y), `["y", 22]`, or a list of pairs like `[["x", 10], ["y", 22]]` applied in order |
@@ -164,6 +164,30 @@ Writes `textures/<name>/<name>_{albedo,normal,roughness,ao,height[,metallic]}.pn
 
 Writes `skybox/<name>/<name>_equirect.png` and `<name>_<face>.png`.
 
+## `characters` entries (v2.2)
+
+Rigged, animated humanoids (see [characters.md](characters.md)). Each entry writes
+`characters/<name>.glb` (skinned, with `idle`, `walk`, `run` animations),
+`characters/obj/<name>.obj` (static A-pose) and, with `sheet`, a sprite sheet.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `name` | archetype | output name (also usable as `art` `model`) |
+| `archetype` | `adventurer` | `villager, adventurer, knight, mage, ranger, rogue, soldier, athlete` |
+| `body` | `masc` | `masc` or `fem` proportions |
+| `build` | `average` | body build (see `characters.BUILDS`) |
+| `style` | `realistic` | proportions: `realistic` (7.5 heads), `heroic` (8), `stylized` (6), `chibi` (3.5) |
+| `height` | `1.75` | metres |
+| `skin`, `hair_color`, `eye_color` | archetype defaults | skin tone name (`porcelain … deep`) or hex; hair/eye hex |
+| `hair`, `beard` | `short`, `none` | `short, long, ponytail, bun, buzz, bald, curly`; `none, stubble, short, full` |
+| `helmet`, `cape`, `hood` | archetype | booleans for the outfit pieces |
+| `held` | - | a catalog prop in the right hand (`rpg_sword`, `staff`, `bow` …) |
+| `colors` | - | outfit colour overrides `{"cloth": "#...", "cloth2": "#...", "leather": "#...", "metal": "#...", "accent": "#..."}` |
+| `quality` | spec `quality` | `draft` (fast, ~25k tris), `standard`, `high` (finer face and hands); `ultra` is built as `high` |
+| `anims` | `["idle","walk","run"]` | animation clips to include |
+| `sheet` | - | `{"anim": "walk", "frames": 8, "directions": 1, "size": 128}` writes `<name>_<anim>_sheet.png` |
+| `seed` | 1 | variation seed |
+
 ## `art` entries
 
 | Key | Default | Meaning |
@@ -175,11 +199,18 @@ Writes `skybox/<name>/<name>_equirect.png` and `<name>_<face>.png`.
 | `preset` | `art_preset` | cinematic preset or alias ([cinematic.md](cinematic.md)) |
 | `width`, `height` | `1280`, `720` | output size in px |
 | `at`, `rotate`, `scale` | - | transform for `items` / `prop` / catalog-prop `model` shots |
-| overrides | - | any [cinematic override](cinematic.md#per-shot-overrides): `yaw, pitch, fov, margin, exposure, contrast, saturation, vignette, grain, chroma, letterbox, bloom, floor, shadows, dof, focus, ss, seed, shadow_res, fx` |
+| `quality` | spec `quality` | `draft`, `standard`, `high`, `ultra` ([quality levels](cinematic.md#quality-levels-v22)) |
+| `clip` | - | render an animated WebP/GIF instead of a still: `{"move": "orbit|dolly|crane|push_in|reveal|timelapse", "frames": 36, "fps": 18, "width", "height", "degrees", "start", "end", "format": "webp|gif", "quality"}` |
+| overrides | - | any [cinematic override](cinematic.md#per-shot-overrides): `yaw, pitch, fov, margin, exposure, contrast, saturation, vignette, grain, chroma, letterbox, bloom, floor, shadows, dof, focus, ss, seed, shadow_res, fx`, effects `rays, flare, streaks, mist, ao, look, look_strength`, sun `time_of_day, sun_az, sun_el, clouds, soft_shadows` |
 
 Exactly one of `model`, `prop` or `items` is required. If `model` names a model built in
 this run, its already-placed geometry is rendered as is (shot-level `at/rotate/scale` are
 ignored in that case - use `prop` or `items` to restage).
+
+## `quality` (top level, v2.2)
+
+`"quality": "draft" | "standard" | "high" | "ultra"` (default `standard`) sets the default
+for every art entry and character. `make_3d.py --quality` overrides it for one run.
 
 ## `unity` block
 
@@ -220,7 +251,7 @@ art, sprites, textures, skyboxes, seconds`).
 ```bash
 python3 scripts/make_3d.py my_spec.json                 # full build
 python3 scripts/make_3d.py my_spec.json --out out/x     # override output folder
-python3 scripts/make_3d.py --list                       # all 160 props by genre
+python3 scripts/make_3d.py --list                       # all 161 props by genre
 python3 scripts/make_3d.py --list horror                # one genre's props
 python3 scripts/make_3d.py --presets                    # 14 cinematic presets + aliases
 python3 scripts/make_3d.py my_spec.json --only cottage,well --no-art --no-preview

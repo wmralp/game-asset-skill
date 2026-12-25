@@ -1,0 +1,29 @@
+{
+  "title": "Cinematic village (v2.2 showcase)",
+  "genre": "cozy",
+  "quality": "standard",
+  "out": "out/cinematic_village",
+  "format": ["glb", "obj"],
+  "models": [
+    {"prop": "cottage"},
+    {"prop": "cabin"},
+    {"prop": "well"},
+    {"prop": "grass_patch"},
+    {"prop": "pine_tree"}
+  ],
+  "characters": [
+    {"name": "knight", "archetype": "knight", "held": "rpg_sword", "sheet": {"anim": "walk", "frames": 8, "size": 128}},
+    {"name": "villager", "archetype": "villager", "body": "fem", "hair": "bun"},
+    {"name": "ranger", "archetype": "ranger", "hair": "ponytail"}
+  ],
+  "art": [
+    {"name": "cottage_evening", "items": [{"prop": "cottage"}, {"prop": "pine_tree", "at": [2.8, 0, 0.6]},
+                                           {"prop": "grass_patch", "at": [-1.6, 0, 2.4]}],
+     "preset": "golden_hour", "time_of_day": 17.4, "yaw": 20, "rays": 0.6, "mist": 0.15, "look": "warm"},
+    {"name": "knight_portrait", "model": "knight", "preset": "studio", "quality": "high", "look": "teal_orange",
+     "yaw": 25, "pitch": 6, "streaks": 0.12},
+    {"name": "cottage_day", "model": "cottage", "preset": "golden_hour",
+     "clip": {"move": "timelapse", "frames": 24, "start": 7, "end": 18.5}}
+  ],
+  "unity": {"glb": true}
+}

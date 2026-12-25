@@ -1,6 +1,6 @@
 ---
 name: game-assets
-description: Creates polished, original game assets for 2D and 3D games. 2D - puzzle blocks and tiles, icons (coins, gems, stars, hearts), UI kits (buttons, panels, bars, toggles, glyphs), backgrounds, particle/FX sheets, pixel art, app icons as PNG/SVG at @1x/@2x/@3x or Android densities. 3D - 160 low-poly props in 9 genres (cozy, FPS, RPG, MOBA/battle royale, horror & survival, puzzle, rhythm, party/social deduction, classic) plus 15 primitives and a Kit builder, two looks (flat low-poly or hand-painted stylized with baked painterly textures), emissive FX (flames, halos, portals, neon), GLB/OBJ with LODs, 16 PBR textures, 9 skyboxes, sprites, cinematic key art with 14 presets, and a drop-in Unity GameKit folder. Use for game art, sprites, tiles, icons, UI, 3D models, props, textures, skyboxes, key art, "oyun asseti", "sprite", "oyun görseli", "3D model", "doku", "hand-painted", "stylized", "el boyaması", or art for a mobile, web or 3D game, even if they don't say "asset".
+description: Creates polished, original game assets for 2D and 3D games. 2D - puzzle blocks, tiles, icons, UI kits, backgrounds, FX sheets, pixel art, app icons as PNG/SVG at @1x/@2x/@3x or Android sizes. 3D - 161 low-poly props in 9 genres plus a Kit builder, rigged and animated realistic characters, flat or hand-painted stylized looks, emissive FX, GLB/OBJ with LODs, PBR textures, skyboxes, sprites, cinematic key art and camera clips (quality draft to ultra, god rays, lens flare, mist, film looks, time-of-day sun with soft realistic shadows), and a drop-in Unity GameKit folder (prefabs, time-of-day sun, grass that bends where the player walks). Use for game art, sprites, tiles, icons, UI, 3D models, characters, props, textures, key art, "oyun asseti", "sprite", "oyun görseli", "3D model", "karakter", "doku", "hand-painted", "el boyaması", "sinematik", or art for a mobile, web or 3D game, even if they don't say "asset".
 ---
 
 # Game Assets
@@ -22,7 +22,8 @@ glance. Two bundled libraries, Pillow + numpy only:
 | Any 3D work | `references/3d-guide.md` + the genre playbook `references/genres/<genre>.md` |
 | 3D project from brief to delivery | `references/design-process.md` |
 | Hand-painted / stylized / painterly 3D | `references/hand-painted.md` |
-| Lighting, key art, FX/emissive models | `references/cinematic.md` |
+| Lighting, key art, FX/emissive models, quality levels, effects, sun and shadows, clips | `references/cinematic.md` |
+| Game characters (rigged, animated, realistic or stylized) | `references/characters.md` |
 | LODs, budgets, draw calls, textures | `references/optimization.md` |
 | Unity output and the importer | `references/unity-guide.md` |
 | What props exist (names, budgets, colliders) | `references/prop-catalog.md`, `python3 scripts/make_3d.py --list [genre]` |
@@ -143,10 +144,12 @@ outline, soft shadow).
 ```bash
 python3 scripts/make_3d.py examples/genres/cozy.json            # complete cozy starter kit
 python3 scripts/make_3d.py my_world.json --out out/my_world      # your spec
-python3 scripts/make_3d.py --list fps                            # props of one genre (no arg = all 160)
+python3 scripts/make_3d.py --list fps                            # props of one genre (no arg = all 161)
 python3 scripts/make_3d.py --presets                             # 14 cinematic presets + aliases
 python3 scripts/make_3d.py examples/painted_world.json           # hand-painted stylized set
 python3 scripts/make_3d.py examples/genres/rpg.json --style painted   # any spec, painted
+python3 scripts/make_3d.py examples/cinematic_village.json            # characters, sun, effects, clips
+python3 scripts/make_3d.py my_world.json --quality high                # sharper key art (draft|standard|high|ultra)
 ```
 
 Outputs: `models/*.glb`, `models/obj/*.obj/.mtl`, `models/lod/*_LOD1/2.obj` (with
@@ -156,7 +159,7 @@ Outputs: `models/*.glb`, `models/obj/*.obj/.mtl`, `models/lod/*_LOD1/2.obj` (wit
 `references/spec-format.md` (3D section); starter specs live in `examples/genres/`,
 `examples/world3d.json` and `examples/showcase.json`.
 
-- **160 catalog props in 9 genres** (`gamekit3d.catalog`): buildings, furniture, weapons,
+- **161 catalog props in 9 genres** (`gamekit3d.catalog`): buildings, furniture, weapons,
   devices, tiles, pickups, nature, decor, emitters. Use them in a spec by name
   (`{"prop": "well", "at": [3.9, 0, 1.7], "rotate": 22}`) and vary them with keyword
   arguments (`gravestone(variant="cross")`, `moba_tower(team="red")`,
@@ -170,6 +173,20 @@ Outputs: `models/*.glb`, `models/obj/*.obj/.mtl`, `models/lod/*_LOD1/2.obj` (wit
 - **FX / cinematic models:** emissive materials (`emissive=`, `emissive_strength`),
   `add_flame`, `add_halo`, `k.fx` cards for portals/runes/beams/neon. One or two glow
   colours per prop; see `references/cinematic.md`.
+- **Characters:** a `characters` list builds rigged humanoids (8 archetypes, 4 body
+  styles from realistic to chibi, hair, beard, skin, outfit layers, held props) with a
+  Unity/Mixamo-named skeleton and `idle`/`walk`/`run` clips in the GLB, a static OBJ and
+  optional sprite sheets. Make only original characters, never a known one. See
+  `references/characters.md`.
+- **Image quality and cinematic effects:** `"quality": "draft|standard|high|ultra"`
+  (supersampling, soft shadows, ambient occlusion), `rays`, `flare`, `streaks`, `mist`,
+  `look` (7 film looks), and `"time_of_day": 17.5` / `clouds` for a physical sun with
+  realistic, contact-hardening soft shadows. `"clip": {"move": "orbit|dolly|crane|
+  push_in|reveal|timelapse"}` turns an art entry into an animated WebP/GIF. Render drafts
+  first; `high`/`ultra` are slow. See `references/cinematic.md`.
+- **Interactive grass:** the `grass_patch` prop + Unity `GameKitGrassBender` on the player
+  = grass that bends where they walk and springs back; `bend=[(x, z, r)]` flattens a path
+  in renders.
 - **Scenes:** `{"prop": "scene", "name": "farm_corner", "items": [...]}` merges items into
   one mesh; the same `items` syntax stages `art` entries.
 - **Optimize:** `"lod": true` for kits, `"mode": "palette"` for mobile/spam prop sets
@@ -180,7 +197,8 @@ Outputs: `models/*.glb`, `models/obj/*.obj/.mtl`, `models/lod/*_LOD1/2.obj` (wit
 `unity/GameKit/` - a folder the user drags into `Assets/`; an editor script then creates
 Built-in/URP/HDRP materials (lit, HDR emissive, glass, additive FX), prefabs with
 LODGroups, colliders, pickup triggers and flicker lights, texture-set materials, a skybox
-material and a demo scene. Tell the user exactly this in two steps: *drag `GameKit` into
+material and a demo scene (with a time-of-day `GameKitSun` and, for grass, a walker that
+bends it). Tell the user exactly this in two steps: *drag `GameKit` into
 `Assets/` → prefabs appear in `GameKit/Prefabs`; **Tools > GameKit > Create Demo Scene***
 (re-run with **Tools > GameKit > Setup Assets**). Details: `references/unity-guide.md`.
 
@@ -225,7 +243,7 @@ Give the user: the folder (or a zip), the preview image and key-art frames, a on
 list of what is inside (2D: asset count, sizes, atlas; 3D: model count, triangles, LODs,
 texture sets, skybox, sprites, art), the palette name and style/preset used, the exact
 import steps for their engine, and anything you approximated. Mention assumptions
-(e.g. "512 px textures for mobile", "flat-shaded low-poly", "props only - no characters").
+(e.g. "512 px textures for mobile", "flat-shaded low-poly", "characters in standard quality").
 
 ## Files
 
@@ -234,18 +252,21 @@ import steps for their engine, and anything you approximated. Mention assumption
 - `scripts/check_assets.py` - quality checks for 2D and 3D output folders
 - `scripts/svg_to_png.py` - rasterise SVGs
 - `scripts/gamekit3d/` - 3D library: `mesh` (primitives, materials, outlines), `props` +
-  `props_<genre>` (160 props, `Kit`, FX helpers), `catalog` (genres, budgets, colliders),
+  `props_<genre>` (161 props, `Kit`, FX helpers), `catalog` (genres, budgets, colliders),
   `export3d` (GLB/OBJ, LODs, palette mode), `render` (previews, sprites), `textures`
   (16 PBR sets, 9 skybox presets), `cinematic` (key-art renderer, 14 presets), `painted`
-  (hand-painted bake, painted textures), `unity` (`GameKit` exporter)
+  (hand-painted bake, painted textures), `characters` (rigged, animated humanoids),
+  `sdf` (signed-distance modelling + surface nets), `unity` (`GameKit` exporter)
 - `scripts/make_3d.py` - build 3D models, sprites, textures, skyboxes, key art and Unity
   folder from a JSON spec (`--list`, `--presets`, `--only`, `--no-art`, `--no-preview`,
-  `--no-unity`, `--style flat|painted`)
+  `--no-unity`, `--style flat|painted`, `--quality draft|standard|high|ultra`)
 - `tests/smoke_test.py` - quick self-test of the 2D and 3D pipelines (run after edits)
 - `assets/unity/*.cs` - Unity importer (`GameKitImporter`), runtime helpers
-  (`GameKitPickup`, `GameKitPulse`); copied into every `GameKit/Editor` + `Runtime`
+  (`GameKitPickup`, `GameKitPulse`, `GameKitSun`, `GameKitGrassBender`) and
+  `assets/unity/shaders/` (GameKit/Grass for URP and Built-in); copied into every kit
 - `references/3d-guide.md` - 3D conventions, primitives, `Kit`, API, textures, skyboxes
 - `references/hand-painted.md` - hand-painted stylized look: rules, options, engines
+- `references/characters.md` - characters: options, realism, rig, animation, engines
 - `references/cinematic.md` - key-art renderer, presets, overrides, FX/emissive recipes
 - `references/optimization.md` - budgets, LODs, palette mode, textures, Unity import
   settings, `check_assets.py` rules
@@ -253,11 +274,11 @@ import steps for their engine, and anything you approximated. Mention assumption
   scripts, demo scene, troubleshooting
 - `references/design-process.md` - brief → plan → model → stage → review → deliver loop
 - `references/genres/` - playbooks for the 9 genres + `README.md`
-- `references/prop-catalog.md` - all 160 props with category, budget, collider, tags
+- `references/prop-catalog.md` - all 161 props with category, budget, collider, tags
 - `references/art-direction.md` - 2D + 3D style, colour, palette, material rules
 - `references/engine-export.md` - per-engine export/import guide (2D + 3D)
 - `references/spec-format.md` - every JSON spec option (`make_assets.py` and `make_3d.py`)
 - `references/svg-guide.md` - how to hand-write good SVG game assets
 - `references/palettes.json` - 16 curated palettes (add your own here)
 - `examples/` - `puzzle_kit.json`, `neon_arcade.json`, `demo_scene.py`, `world3d.json`,
-  `showcase.json`, `painted_world.json`, `genres/{cozy,fps,rpg,moba,horror,puzzle,rhythm,party}.json`
+  `showcase.json`, `painted_world.json`, `cinematic_village.json`, `genres/{cozy,fps,rpg,moba,horror,puzzle,rhythm,party}.json`

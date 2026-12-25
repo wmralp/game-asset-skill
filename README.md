@@ -6,7 +6,33 @@ Claude'a 2D ve 3D oyunlar için **özgün, tutarlı, oyun motoruna hazır** asse
 Tek bir palet, tek bir ışık yönü ve türüne göre ayarlanmış bir görünüm kullandığı için bütün set
 aynı elden çıkmış gibi görünür.
 
-**Sürüm 2.1.0** · [Değişiklikler](CHANGELOG.md)
+**Sürüm 2.2.0** · [Değişiklikler](CHANGELOG.md)
+
+**2.2 yenilikleri:**
+
+- **Gerçekçi oyun karakterleri:** iskeletli ve animasyonlu insan karakterler (8 tip: köylü,
+  maceracı, şövalye, büyücü, korucu, haydut, asker, sporcu). Gerçek baş oranlarına göre yüz,
+  kas yapısı, katmanlı kıyafetler, saç, sakal, elde silah. GLB'de Unity/Mixamo adlı 22 kemik ve
+  `idle`/`walk`/`run` animasyonları, ayrıca OBJ ve sprite sayfası. Rehber:
+  [characters.md](game-assets/references/characters.md).
+- **İsteğe bağlı görüntü kalitesi:** `"quality": "draft" | "standard" | "high" | "ultra"` ya da
+  `--quality high`. Süper örnekleme, yumuşak gölge ve ortam gölgesi (AO) kaliteyle artar.
+- **Sinematik efektler:** ışık huzmeleri (`rays`), lens parlaması (`flare`), anamorfik ışık
+  (`streaks`), yer sisi (`mist`), 7 film görünümü (`look`) ve kamera hareketli kısa videolar
+  (`clip`: orbit, dolly, crane, push_in, reveal, timelapse).
+- **Güneşe göre gerçekçi gölgeler:** `"time_of_day": 17.5` güneşi saate göre konumlar; renk
+  sabah/akşam sıcak, öğlen beyaz olur; gölgeler sabah ve akşam uzun, öğlen kısa. Gölge kenarı
+  gerçek güneş gibi değen yerde keskin, uzaklaştıkça yumuşak (PCSS). `clouds` bulut ayarı,
+  `timelapse` güneşin gün boyu dönüşünü video yapar. Unity'de aynı güneş yolu: `GameKitSun`.
+- **Yürüdüğün yere göre eğilen çimler:** `grass_patch` modeli ve Unity'de `GameKitGrassBender`.
+  Oyuncuya ekleyince çimler ondan uzağa eğilir, arkasında iz bırakır ve yavaşça geri kalkar;
+  rüzgârda da sallanır. URP ve Built-in için `GameKit/Grass` shader'ı kendiliğinden kurulur.
+- **Çatı boşlukları giderildi:** ev, kulübe, kuyu, ilan tahtası ve anıt mezar çatıları artık
+  sırtta birleşen tek parça; çatı ile duvar arasındaki üçgen boşluklar kapandı.
+
+Hepsini gösteren örnek: `examples/cinematic_village.json`.
+
+![2.2: karakterler, güneş ve çimler](docs/v22-preview.png)
 
 **2.1 yenilikleri:** **el boyaması (hand-painted) stilize 3D** görünüm. Her model, sıcak ışık / soğuk
 gölge, yumuşak ton bantları, kırık kenar parlamaları ve fırça darbeleriyle boyanmış bir doku atlasına
@@ -50,7 +76,7 @@ sessiz kuralları, sahne kurma tariflerini ve teknik önerileri içerir. Tüm pr
 [prop-catalog.md](game-assets/references/prop-catalog.md).
 
 <details>
-<summary><b>160 propun tamamı — katalog sayfası (büyük görsel)</b></summary>
+<summary><b>161 propun tamamı — katalog sayfası (büyük görsel)</b></summary>
 
 ![Prop kataloğu](docs/prop-catalog-overview.png)
 
@@ -58,7 +84,7 @@ sessiz kuralları, sahne kurma tariflerini ve teknik önerileri içerir. Tüm pr
 
 | Tür | Örnekler |
 |---|---|
-| Low-poly modeller (`.glb` + `.obj/.mtl`) | 160 prop: ev, kulübe, kule, kuyu, kamp ateşi, fener, fıçı, sandık, kale, çeşme, tüfekler, barikat, drone, moba kulesi, nexus kristali, mezar taşı, `vault_door`, `ritual_altar`, `dead_tree`, tetromino, `pipe_tile`, lazer yayıcı, sahne truss'u, hoparlör, DJ masası, toplantı masası, oylama kabini, piñata, konfeti topu, jeton, elmas, yıldız, kalp... |
+| Low-poly modeller (`.glb` + `.obj/.mtl`) | 161 prop: ev, kulübe, kule, kuyu, kamp ateşi, fener, fıçı, sandık, kale, çeşme, tüfekler, barikat, drone, moba kulesi, nexus kristali, mezar taşı, `vault_door`, `ritual_altar`, `dead_tree`, tetromino, `pipe_tile`, lazer yayıcı, sahne truss'u, hoparlör, DJ masası, toplantı masası, oylama kabini, piñata, konfeti topu, jeton, elmas, yıldız, kalp... |
 | Kendi modelin | 15 primitif (kutu, silindir, koni, lathe, extrude, küre, kapsül, torus, tube, wedge, merdiven...), 7 outline yardımcısı ve `Kit` parça listesi |
 | Emissive & FX modelleri | parlayan pencere/göz/ekran/neon, 3 katmanlı alev (`add_flame`), hale (`add_halo`), portal/rün/ışın kartları (`k.fx`) — gerçek malzemelerle, her motorda çalışır |
 | Otomatik optimizasyon | vertex kaynaklı LOD1/LOD2 (küçük prop'lar otomatik atlanır), tekilleştirilmiş vertex'ler, mümkünse 16-bit indeksler, paylaşılan malzeme adları, `mode: "palette"` ile prop başına tek draw call |
@@ -190,6 +216,10 @@ Claude'a normal şekilde iste, skill kendiliğinden devreye girer:
 > "RPG oyunum için el boyaması (hand-painted) stilize bir köy kiti yap: ev, kuyu, pazar tezgâhı,
 > görev panosu, sandık, ağaçlar; Unity'de kullanacağım."
 
+> "Açık dünya oyunum için gerçekçi bir şövalye ve köylü karakteri yap, yürüme ve koşma animasyonlu
+> olsun; akşam güneşinde uzun gölgeli sinematik bir tanıtım görseli ve çimlerin oyuncuya göre
+> eğildiği bir Unity klasörü hazırla."
+
 Elle çalıştırmak istersen:
 
 ```bash
@@ -200,11 +230,13 @@ python3 examples/demo_scene.py out/demo.png candy                      # örnek 
 python3 scripts/make_3d.py examples/world3d.json --out out/world3d     # klasik 3D kit (eski örnek)
 python3 scripts/make_3d.py examples/genres/cozy.json                   # tam cozy başlangıç kiti
 python3 scripts/make_3d.py examples/showcase.json                      # 27 modelli tanıtım kiti
-python3 scripts/make_3d.py --list                                      # 160 prop, türe göre
+python3 scripts/make_3d.py --list                                      # 161 prop, türe göre
 python3 scripts/make_3d.py --presets                                   # 14 sinematik preset + takma adlar
 python3 scripts/make_3d.py examples/genres/fps.json --only fps_rifle --no-art --no-unity
 python3 scripts/make_3d.py examples/painted_world.json                 # el boyaması stilize set
 python3 scripts/make_3d.py examples/genres/rpg.json --style painted    # herhangi bir spec, boyalı
+python3 scripts/make_3d.py examples/cinematic_village.json             # karakterler, güneş, efektler, video
+python3 scripts/make_3d.py examples/genres/cozy.json --quality high    # daha yüksek görüntü kalitesi
 python3 tests/smoke_test.py                                            # ~1 dakikalık kendi kendine test
 ```
 
@@ -227,7 +259,7 @@ game-assets/                     ← skill klasörünün kendisi (yüklenecek ol
   scripts/svg_to_png.py          ← SVG → PNG
   scripts/gamekit3d/             ← 3D kütüphanesi:
     mesh.py                      ←   primitifler, Material, Mesh, outline'lar
-    props.py + props_<tür>.py    ←   Kit, FX yardımcıları, 160 prop (9 tür)
+    props.py + props_<tür>.py    ←   Kit, FX yardımcıları, 161 prop (9 tür)
     catalog.py                   ←   tür varsayılanları, bütçeler, collider'lar, meta
     export3d.py                  ←   GLB / OBJ yazıcı, LOD, palette modu, temizleme
     render.py                    ←   önizleme / izometrik / turntable sprite renderer
@@ -285,7 +317,16 @@ states, panels, bars, toggles, glyphs), backgrounds, particle/FX sprites and she
 sprites and app icons — exported at @1x/@2x/@3x or Android densities with atlases (TexturePacker
 JSON Hash), animation sheets, a manifest and a dark/light preview.
 
-**Version 2.1.0** · [Changelog](CHANGELOG.md). **New in 2.1:** a **hand-painted stylized** 3D look
+**Version 2.2.0** · [Changelog](CHANGELOG.md). **New in 2.2:** rigged, animated **realistic
+characters** (8 archetypes, anatomy-based bodies and faces, layered outfits, Unity/Mixamo bone
+names, `idle`/`walk`/`run` in GLB), optional **image quality** (`draft` to `ultra`), **cinematic
+effects** (god rays, lens flare, anamorphic streaks, ground mist, 7 film looks, camera clips
+including a sun **timelapse**), a **time-of-day sun with realistic contact-hardening soft
+shadows** (also in Unity as `GameKitSun`), **grass that bends where the player walks** (Unity
+`GameKitGrassBender` + `GameKit/Grass` shader for URP and Built-in) and gap-free roofs. Example:
+`examples/cinematic_village.json`, guide: [characters.md](game-assets/references/characters.md).
+
+**New in 2.1:** a **hand-painted stylized** 3D look
 (`"style": "painted"` or `--style painted`) that bakes every prop into a painterly colour atlas
 (warm light, cool shadows, soft value bands, broken edge highlights, brush strokes) while flames,
 glass and lamps keep glowing; painted LODs and textures, Unity Unlit painted materials and a
@@ -331,7 +372,7 @@ python3 scripts/make_3d.py examples/showcase.json                        # 27-mo
 python3 scripts/make_3d.py examples/painted_world.json                   # hand-painted set
 python3 scripts/make_3d.py examples/genres/rpg.json --style painted      # any spec, painted
 python3 tests/smoke_test.py                                              # one-minute self-test
-python3 scripts/make_3d.py --list                                        # all 160 props
+python3 scripts/make_3d.py --list                                        # all 161 props
 python3 scripts/make_3d.py --presets                                     # 14 cinematic presets
 python3 scripts/check_assets.py out/cozy --quiet                         # quality checks
 ```

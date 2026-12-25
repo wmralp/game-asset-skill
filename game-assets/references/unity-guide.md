@@ -49,6 +49,10 @@ GameKit/
   Editor/GameKitImporter.cs   import settings + materials + prefabs + demo scene (editor only)
   Runtime/GameKitPickup.cs    spin/bob helper on pickup prefabs
   Runtime/GameKitPulse.cs     emission flicker + light pulse on glowing prefabs
+  Runtime/GameKitSun.cs       time-of-day sun for the directional light (v2.2)
+  Runtime/GameKitGrassBender.cs  grass bends where the player walks (v2.2)
+  Editor/ShaderTemplates/     GameKit/Grass shader for URP and Built-in (v2.2)
+  Shaders/GameKitGrass.shader written by the importer for your pipeline (v2.2)
   Models/<name>.obj + .mtl    one OBJ per model (LOD0), metres, pivot at base
   Models/<name>_painted.png   baked colour atlas of a hand-painted model (LODs: Models/LODs/<name>_LODn_painted.png)
   Models/LODs/<name>_LOD1.obj + .mtl, _LOD2.obj + .mtl   (only when the model has LODs)
@@ -173,7 +177,47 @@ campfire                    (root: Box/Capsule/MeshCollider or none, GameKitPuls
 | `crackle` | 0.25 | high-frequency noise mixed over the slow flicker |
 | `useUnscaledTime` | false | ignore `Time.timeScale` (menus) |
 
-Both scripts are tiny, dependency-free (`UnityEngine` only) and safe to delete if you
+`GameKitSun` (v2.2, on the Directional Light): the sun follows the clock.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `timeOfDay` | 16.5 | hour 0-24 (6 sunrise, 12 noon, 18 sunset); drag it to move the shadows |
+| `dayLengthMinutes` | 0 | real minutes for 24 h in Play mode (0 = the clock stands still) |
+| `northDegrees` | 0 | turns the whole sun path around Y |
+| `noonElevation` | 62 | sun height at noon (≈62 summer, ≈30 winter) |
+| `clouds` | 0 | 0 clear, crisp shadows … 1 overcast, faint soft shadows |
+| `maxIntensity` | 1.35 | light intensity at a clear noon |
+| `driveAmbient`, `driveFog` | true, false | also tint the trilight ambient (and fog) with the time of day |
+
+It sets the light angle, colour temperature (warm at sunrise and sunset, white at noon),
+intensity, soft shadows and shadow strength, and `RenderSettings.sun`. For the best
+shadows also raise *Shadow Distance* and *Cascades* in the Quality settings (Built-in) or
+the URP asset. The path matches `cinematic.sun_position()` in Python.
+
+`GameKitGrassBender` (v2.2, on the player, NPCs, anything that walks): grass bends
+where it walks.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `radius` | 0.6 | bend radius around the object (m) |
+| `strength` | 1 | how far blades are pushed down and away |
+| `recoverTime` | 1.6 | seconds the trodden trail takes to spring back (0 = no trail) |
+| `trailSpacing` | 0.35 | metres walked between trail points |
+| `footOffset` | 0 | height of the contact point relative to the transform (use it if the pivot is not at the feet) |
+| `demoCircleRadius`, `demoSpeed` | 0, 1.2 | walk in a circle in Play mode (demo scene) |
+
+Up to 32 contact points (live positions first, then the fading trails) go to the
+`GameKit/Grass` shader as global arrays every frame. The shader also sways the blades in
+the wind (`_WindStrength`, `_WindSpeed`, `_WindScale` on the material) and colours them
+from root to tip (`_BaseColor`, `_TipColor`). Grass models are the `grass_patch` prop (2 x
+2 m, tileable): scatter or tile them, they have no collider.
+
+The importer installs `GameKit/Grass` for the active pipeline: it copies
+`Editor/ShaderTemplates/GameKitGrass_URP.shader.txt` or `GameKitGrass_BuiltIn.shader.txt`
+to `Shaders/GameKitGrass.shader` (the other one never compiles). HDRP gets plain lit grass
+without bending. Switch pipelines → run **Tools > GameKit > Setup Assets** again.
+
+All scripts are small, dependency-free (`UnityEngine` only) and safe to delete if you
 replace them with your own gameplay code. `GameKitPulse.Capture()` can be called again at
 runtime after changing materials.
 
@@ -189,7 +233,11 @@ runtime after changing materials.
   `gk_ground` material) marked static for GI;
 - the demo skybox material (`demo.sky`, else the first skybox) assigned to
   `RenderSettings.skybox`;
-- the main camera positioned and aimed to frame the whole grid (near 0.2, far ≥ 200).
+- the main camera positioned and aimed to frame the whole grid (near 0.2, far ≥ 200);
+- (v2.2) a `GameKitSun` on the directional light at 16:30 - change *Time Of Day* to see
+  the shadows move;
+- (v2.2) when the kit has a `grass_patch`, a small capsule named *Grass Bender Demo* that
+  walks in a circle over it in Play mode, so you can see the grass bend and spring back.
 
 If your kit has no textures/skybox the scene still builds with the neutral ground and
 your previous skybox.
@@ -272,6 +320,14 @@ duplicate class names.
 **Tools > GameKit > Setup Assets** overwrites material properties and rebuilds prefabs.
 For permanent changes, tweak the source prop (collider category, emissive strength,
 `tags`) and regenerate.
+
+### Characters (v2.2)
+
+Characters from the `characters` spec list become prefabs from their static OBJ (A-pose,
+capsule collider). For animation, export with `"unity": {"glb": true}` and import
+`Models/glTF/<name>.glb` with glTFast: it brings the skeleton (Unity Humanoid / Mixamo bone
+names) and the `idle`, `walk` and `run` clips. Set the rig to Humanoid to retarget your own
+animations. See [characters.md](characters.md).
 
 ### glTFast / runtime GLB
 

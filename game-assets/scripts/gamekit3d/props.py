@@ -180,6 +180,27 @@ class Kit:
     def prism(self, mat, color, outline, depth, at=(0, 0, 0), rot=None, bevel=0.0, scale=None, **mkw):
         return self.add(extrude(outline, depth, bevel), mat, color, at=at, rot=rot, scale=scale, **mkw)
 
+    def gable(self, mat, color, ridge_y, eave_y, half_span, length, thick=0.1, along="z", eave=0.06,
+              ridge=None, at=(0, 0, 0), **mkw):
+        """Gap-free gable roof: two sloped slabs that share the ridge line exactly (no light
+        leaks at the top) plus an optional ridge cap colour. ``length`` is the full roof length
+        along ``along`` ("z" or "x"); ``at`` offsets the whole roof."""
+        slope = (ridge_y - eave_y) / half_span
+        tv = thick * math.hypot(1.0, slope)
+        xe = half_span + eave
+        ye = ridge_y - slope * xe
+        rot = None if along == "z" else ("y", 90)
+        for s in (-1, 1):
+            q = [(0.0, ridge_y), (s * xe, ye), (s * xe, ye + tv), (0.0, ridge_y + tv)]
+            self.prism(mat, color, q, length, at=at, rot=rot, bevel=min(0.015, thick * 0.2), **mkw)
+        if ridge is not None:
+            c = min(0.2, half_span * 0.3)
+            yb = ridge_y + tv - slope * c / 2
+            self.prism(mat + "_ridge", ridge, [(-c / 2, yb), (0.0, ridge_y + tv + 0.05 * thick / 0.1),
+                                               (c / 2, yb), (c / 2, yb - thick * 0.4), (-c / 2, yb - thick * 0.4)],
+                       length + 0.04, at=at, rot=rot, bevel=0.01)
+        return self
+
     def tube(self, mat, color, path, r=0.05, seg=6, smooth=0, caps=True, at=(0, 0, 0), **mkw):
         pts = catmull(path, smooth) if smooth else path
         return self.add(tube(pts, r, seg, caps), mat, color, at=at, **mkw)
