@@ -137,7 +137,7 @@ def render(mesh, size=512, yaw=35, pitch=22, fov=28, ortho=False, ss=2, outline=
         tex_lin = srgb_to_linear(np.asarray(mesh.texture.convert("RGB"), np.float32)).astype(np.float32)
         th, tw = tex_lin.shape[:2]
         tuv = mesh.uv[tri]                                # (M, 3, 2) 0..1, top-left origin
-        tpaint = np.array([getattr(mesh.materials[k], "texture", None) == "painted" for k in range(nm)], bool)[mesh.fm]
+        tpaint = np.array([getattr(mesh.materials[k], "texture", None) in ("painted", "pbr") for k in range(nm)], bool)[mesh.fm]
         if getattr(mesh, "tex_unlit", False):
             tshade = np.ones(len(tri))                    # the paint already holds the light
         else:

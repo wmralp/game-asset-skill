@@ -1,0 +1,20 @@
+{
+  "title": "Realistic village props",
+  "genre": "cozy",
+  "style": "realistic",
+  "lod": true,
+  "realistic": {"wear": 1.2, "dirt": 1.0},
+  "models": [
+    {"prop": "cottage"}, {"prop": "well"}, {"prop": "barrel"}, {"prop": "crate"},
+    {"prop": "bench"}, {"prop": "wheelbarrow"}, {"prop": "lantern_post"}, {"prop": "anvil"},
+    {"prop": "workbench"}, {"prop": "market_stall"}, {"prop": "rock"}, {"prop": "campfire"}
+  ],
+  "art": [
+    {"name": "village_golden_hour", "preset": "golden_hour", "time_of_day": 16.5, "sun_az": 300, "quality": "high",
+     "items": [{"prop": "cottage"}, {"prop": "well", "at": [3.2, 0, 1.4]},
+               {"prop": "barrel", "at": [-2.1, 0, 1.6]}, {"prop": "crate", "at": [-2.6, 0, 0.9]},
+               {"prop": "wheelbarrow", "at": [1.6, 0, 2.6]}],
+     "yaw": 25, "pitch": 14, "width": 1280, "height": 720}
+  ],
+  "unity": {}
+}

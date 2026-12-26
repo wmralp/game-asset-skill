@@ -2,6 +2,29 @@
 
 Sürümler / versions follow [Semantic Versioning](https://semver.org/).
 
+## 2.3.0 - 2026-12-26
+
+### Yeni / Added
+- **Realistic PBR style** (`"style": "realistic"`, `make_3d.py --style realistic`,
+  `gamekit3d/realistic.py`, guide `references/realistic.md`): every model gets a baked
+  atlas with material-aware detail - wood grain with rings and knots along each piece,
+  cut stone and natural rock, brick, roof tile rows with moss, brushed and rusted metal,
+  woven cloth, leaves, soil and plaster - plus edge wear, grime in corners, ground dirt,
+  colour variation and baked ambient occlusion. Writes albedo, normal, ORM and a Unity
+  mask map; LODs get their own half-size maps. Sci-fi and machine props get painted
+  metal panels.
+- GLB export of PBR maps (normal, metallic-roughness, occlusion) with **tangents**; OBJ
+  `.mtl` with the maps beside it.
+- Unity importer: `pbr` materials (albedo, normal map, mask map) for Built-in, URP and
+  HDRP, with correct texture import settings.
+- Key art and previews show realistic models with their normal and ORM maps.
+- `gamekit3d/audio.py`: procedural footstep (grass, stone, wood, gravel), landing, wind,
+  bird and cricket sounds as WAV.
+- Example `examples/realistic_village.json`; smoke test covers a realistic model.
+
+### Düzeltmeler / Fixed
+- `check_assets.py` no longer warns that PBR maps touch the image edge.
+
 ## 2.2.0 - 2026-12-26
 
 ### Yeni / Added

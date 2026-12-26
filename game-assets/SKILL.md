@@ -1,6 +1,6 @@
 ---
 name: game-assets
-description: Creates polished, original game assets for 2D and 3D games. 2D - puzzle blocks, tiles, icons, UI kits, backgrounds, FX sheets, pixel art, app icons as PNG/SVG at @1x/@2x/@3x or Android sizes. 3D - 161 low-poly props in 9 genres plus a Kit builder, rigged and animated realistic characters, flat or hand-painted stylized looks, emissive FX, GLB/OBJ with LODs, PBR textures, skyboxes, sprites, cinematic key art and camera clips (quality draft to ultra, god rays, lens flare, mist, film looks, time-of-day sun with soft realistic shadows), and a drop-in Unity GameKit folder (prefabs, time-of-day sun, grass that bends where the player walks). Use for game art, sprites, tiles, icons, UI, 3D models, characters, props, textures, key art, "oyun asseti", "sprite", "oyun görseli", "3D model", "karakter", "doku", "hand-painted", "el boyaması", "sinematik", or art for a mobile, web or 3D game, even if they don't say "asset".
+description: Creates polished, original game assets for 2D and 3D games. 2D - puzzle blocks, tiles, icons, UI kits, backgrounds, FX sheets, pixel art, app icons as PNG/SVG at @1x/@2x/@3x or Android sizes. 3D - 161 low-poly props in 9 genres plus a Kit builder, rigged and animated realistic characters, flat, hand-painted stylized or realistic PBR looks (wood grain, stone, tiles, metal, edge wear, dirt), emissive FX, GLB/OBJ with LODs, PBR textures, skyboxes, sprites, cinematic key art and camera clips (quality draft to ultra, god rays, lens flare, mist, film looks, time-of-day sun with soft realistic shadows), and a drop-in Unity GameKit folder (prefabs, time-of-day sun, grass that bends where the player walks). Use for game art, sprites, tiles, icons, UI, 3D models, characters, props, textures, key art, "oyun asseti", "sprite", "oyun görseli", "3D model", "karakter", "doku", "hand-painted", "el boyaması", "gerçekçi", "realistic", "PBR", "sinematik", or art for any 2D or 3D game, even if they don't say "asset".
 ---
 
 # Game Assets
@@ -12,7 +12,9 @@ glance. Two bundled libraries, Pillow + numpy only:
 - `gamekit` (2D) draws everything supersampled and anti-aliased.
 - `gamekit3d` (3D) builds low-poly meshes, writes optimized `.glb` / `.obj` with LODs,
   generates seamless PBR textures and skyboxes, bakes a **hand-painted stylized** look
-  into texture atlases (`painted`), renders previews/sprites, renders
+  into texture atlases (`painted`), bakes **realistic PBR** atlases (`realistic`: albedo,
+  normal, roughness/metallic/AO) with material-aware wood, stone, tile, metal and fabric
+  plus edge wear and grime, renders previews/sprites, renders
   **cinematic key art**, and writes a self-configuring **Unity `GameKit`** folder.
 
 **Read before working:**
@@ -22,6 +24,7 @@ glance. Two bundled libraries, Pillow + numpy only:
 | Any 3D work | `references/3d-guide.md` + the genre playbook `references/genres/<genre>.md` |
 | 3D project from brief to delivery | `references/design-process.md` |
 | Hand-painted / stylized / painterly 3D | `references/hand-painted.md` |
+| Realistic / PBR / "gerçekçi" 3D props | `references/realistic.md` |
 | Lighting, key art, FX/emissive models, quality levels, effects, sun and shadows, clips | `references/cinematic.md` |
 | Game characters (rigged, animated, realistic or stylized) | `references/characters.md` |
 | LODs, budgets, draw calls, textures | `references/optimization.md` |
@@ -48,7 +51,9 @@ glance. Two bundled libraries, Pillow + numpy only:
    effects and budgets fit.
 7. **Pick the look (3D).** Flat low-poly is the default. For "hand-painted", "stylized",
    "painterly" or a cosy RPG / mobile adventure / MOBA feel, add `"style": "painted"`
-   (or `--style painted`) and follow `references/hand-painted.md`.
+   (or `--style painted`) and follow `references/hand-painted.md`. For "realistic",
+   "gerçekçi", "PBR", survival, shooter, horror or a grounded look, add
+   `"style": "realistic"` (or `--style realistic`) and follow `references/realistic.md`.
 
 ## Workflow
 
@@ -148,6 +153,8 @@ python3 scripts/make_3d.py --list fps                            # props of one 
 python3 scripts/make_3d.py --presets                             # 14 cinematic presets + aliases
 python3 scripts/make_3d.py examples/painted_world.json           # hand-painted stylized set
 python3 scripts/make_3d.py examples/genres/rpg.json --style painted   # any spec, painted
+python3 scripts/make_3d.py examples/realistic_village.json        # realistic PBR set
+python3 scripts/make_3d.py examples/genres/horror.json --style realistic  # any spec, realistic
 python3 scripts/make_3d.py examples/cinematic_village.json            # characters, sun, effects, clips
 python3 scripts/make_3d.py my_world.json --quality high                # sharper key art (draft|standard|high|ultra)
 ```
@@ -258,11 +265,12 @@ import steps for their engine, and anything you approximated. Mention assumption
   `props_<genre>` (161 props, `Kit`, FX helpers), `catalog` (genres, budgets, colliders),
   `export3d` (GLB/OBJ, LODs, palette mode), `render` (previews, sprites), `textures`
   (16 PBR sets, 9 skybox presets), `cinematic` (key-art renderer, 14 presets), `painted`
-  (hand-painted bake, painted textures), `characters` (rigged, animated humanoids),
+  (hand-painted bake, painted textures), `realistic` (PBR bake: albedo, normal, ORM, Unity
+  mask), `audio` (procedural footsteps and ambience loops as WAV), `characters` (rigged, animated humanoids),
   `sdf` (signed-distance modelling + surface nets), `unity` (`GameKit` exporter)
 - `scripts/make_3d.py` - build 3D models, sprites, textures, skyboxes, key art and Unity
   folder from a JSON spec (`--list`, `--presets`, `--only`, `--no-art`, `--no-preview`,
-  `--no-unity`, `--style flat|painted`, `--quality draft|standard|high|ultra`)
+  `--no-unity`, `--style flat|painted|realistic`, `--quality draft|standard|high|ultra`)
 - `tests/smoke_test.py` - quick self-test of the 2D and 3D pipelines (run after edits)
 - `assets/unity/*.cs` - Unity importer (`GameKitImporter`), runtime helpers
   (`GameKitPickup`, `GameKitPulse`, `GameKitSun`, `GameKitGrassBender`, `GameKitMeshFlipbook`,
@@ -270,6 +278,7 @@ import steps for their engine, and anything you approximated. Mention assumption
   `assets/unity/shaders/` (GameKit/Grass for URP and Built-in); copied into every kit
 - `references/3d-guide.md` - 3D conventions, primitives, `Kit`, API, textures, skyboxes
 - `references/hand-painted.md` - hand-painted stylized look: rules, options, engines
+- `references/realistic.md` - realistic PBR look: material families, maps, options, engines
 - `references/characters.md` - characters: options, realism, rig, animation, engines
 - `references/cinematic.md` - key-art renderer, presets, overrides, FX/emissive recipes
 - `references/optimization.md` - budgets, LODs, palette mode, textures, Unity import
@@ -285,4 +294,4 @@ import steps for their engine, and anything you approximated. Mention assumption
 - `references/svg-guide.md` - how to hand-write good SVG game assets
 - `references/palettes.json` - 16 curated palettes (add your own here)
 - `examples/` - `puzzle_kit.json`, `neon_arcade.json`, `demo_scene.py`, `world3d.json`,
-  `showcase.json`, `painted_world.json`, `cinematic_village.json`, `playable_demo.json`, `genres/{cozy,fps,rpg,moba,horror,puzzle,rhythm,party}.json`
+  `showcase.json`, `painted_world.json`, `realistic_village.json`, `cinematic_village.json`, `playable_demo.json`, `genres/{cozy,fps,rpg,moba,horror,puzzle,rhythm,party}.json`

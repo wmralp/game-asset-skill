@@ -4,7 +4,7 @@
     python3 tests/smoke_test.py            # from the game-assets folder
     python3 tests/smoke_test.py --keep     # keep the output folder to look at
 
-Builds a small 2D set and a small 3D set (flat + hand-painted models with LODs,
+Builds a small 2D set and a small 3D set (flat, hand-painted and realistic PBR models with LODs,
 grass, a draft character with a walk sheet, a painted texture, a skybox, a sprite,
 key art with a time-of-day sun and effects, a short clip and the Unity folder),
 then runs check_assets.py and validates every GLB. Exit code 1 on any failure.
@@ -31,6 +31,7 @@ SPEC_3D = {
         {"prop": "barrel", "style": "painted"},
         {"prop": "cottage", "style": "painted"},
         {"prop": "grass_patch", "size": 1.0},
+        {"prop": "bench", "style": "realistic", "atlas": 256, "lod": False},
     ],
     "characters": [{"name": "hero", "archetype": "adventurer", "quality": "draft",
                     "sheet": {"anim": "walk", "frames": 4, "size": 64}}],
@@ -52,6 +53,14 @@ def run(cmd):
     for line in tail:
         print("    " + line)
     return r.returncode
+
+
+def _glb_json(path):
+    import struct
+    with open(path, "rb") as fh:
+        data = fh.read()
+    n = struct.unpack_from("<I", data, 12)[0]
+    return data[20:20 + n].decode("utf-8")
 
 
 def main():
@@ -88,16 +97,29 @@ def main():
             painted = g[:-4] in ("campfire", "barrel", "cottage")
             if painted and "KHR_materials_unlit" not in s["extensions"]:
                 failures.append("%s: painted model is not unlit" % g)
+            if g == "bench.glb":
+                gl = json.loads(_glb_json(os.path.join(mdir, g)))
+                pm = gl["materials"][0]
+                if "normalTexture" not in pm or "occlusionTexture" not in pm \
+                        or "metallicRoughnessTexture" not in pm.get("pbrMetallicRoughness", {}):
+                    failures.append("bench.glb: realistic model misses its PBR maps")
+                if "TANGENT" not in gl["meshes"][0]["primitives"][0]["attributes"]:
+                    failures.append("bench.glb: realistic model has no tangents")
             if g == "campfire.glb" and s["emissive"] == 0:
                 failures.append("campfire.glb: flames lost their glow")
         man = json.load(open(os.path.join(out, "3d", "manifest.json"), encoding="utf-8"))
         styles = {m["name"]: m.get("style") for m in man["models"]}
-        if styles.get("barrel") != "painted" or styles.get("crate") != "flat":
+        if styles.get("barrel") != "painted" or styles.get("crate") != "flat" or styles.get("bench") != "realistic":
             failures.append("manifest styles wrong: %r" % styles)
         um = json.load(open(os.path.join(out, "3d", "unity", "GameKit", "gamekit_unity.json"), encoding="utf-8"))
         kinds = [m["kind"] for m in um["materials"]]
-        if "painted" not in kinds or "fx" not in kinds or "grass" not in kinds:
-            failures.append("unity manifest misses painted, fx or grass materials: %r" % sorted(set(kinds)))
+        if "painted" not in kinds or "fx" not in kinds or "grass" not in kinds or "pbr" not in kinds:
+            failures.append("unity manifest misses painted, pbr, fx or grass materials: %r" % sorted(set(kinds)))
+        for mrec in um["materials"]:
+            if mrec["kind"] == "pbr":
+                for key in ("texture", "normal_map", "mask_map"):
+                    if not os.path.isfile(os.path.join(out, "3d", "unity", "GameKit", mrec[key])):
+                        failures.append("unity pbr map missing: " + mrec[key])
         an = um.get("animated") or []
         if um.get("playable") != "hero" or not an or {c["name"] for c in an[0]["clips"]} != {"idle", "walk", "run"}:
             failures.append("unity manifest misses the playable hero flipbook")

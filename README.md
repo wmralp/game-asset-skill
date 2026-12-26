@@ -8,6 +8,17 @@ aynı elden çıkmış gibi görünür.
 
 **Sürüm 2.2.0** · [Değişiklikler](CHANGELOG.md)
 
+**2.3 yenilikleri:** **gerçekçi PBR görünüm** (`"style": "realistic"` ya da `--style realistic`).
+Her model kendi doku atlasına malzemesine göre boyanır: ahşapta halka, lif ve budaklar parçanın
+uzun eksenince akar; taş bloklar ve doğal kaya çatlakları, tuğla, yosunlu kiremit sıraları,
+fırçalanmış ve paslı metal, dokuma kumaş, yaprak, toprak ve sıva. Üstüne kenar aşınması, köşelerde
+kir, zemine yakın toprak, parça parça renk farkı ve gerçek ortam gölgesi (AO) eklenir. Albedo,
+normal, ORM ve Unity mask haritaları yazılır; GLB tanjantlıdır, Unity'de Built-in, URP ve HDRP
+malzemeleri kendiliğinden kurulur. Bilim kurgu ve makine parçaları ahşap yerine boyalı metal olur.
+Hazır örnek: `examples/realistic_village.json`, rehber: [realistic.md](game-assets/references/realistic.md).
+
+![2.3: gerçekçi PBR](docs/realistic-preview.png)
+
 **2.2 yenilikleri:**
 
 - **Gerçekçi oyun karakterleri:** iskeletli ve animasyonlu insan karakterler (8 tip: köylü,
@@ -240,6 +251,8 @@ python3 scripts/make_3d.py --presets                                   # 14 sine
 python3 scripts/make_3d.py examples/genres/fps.json --only fps_rifle --no-art --no-unity
 python3 scripts/make_3d.py examples/painted_world.json                 # el boyaması stilize set
 python3 scripts/make_3d.py examples/genres/rpg.json --style painted    # herhangi bir spec, boyalı
+python3 scripts/make_3d.py examples/realistic_village.json             # gerçekçi PBR set
+python3 scripts/make_3d.py examples/genres/horror.json --style realistic  # herhangi bir spec, gerçekçi
 python3 scripts/make_3d.py examples/cinematic_village.json             # karakterler, güneş, efektler, video
 python3 scripts/make_3d.py examples/playable_demo.json                 # Unity'de oynanabilir demo
 python3 scripts/make_3d.py examples/genres/cozy.json --quality high    # daha yüksek görüntü kalitesi
@@ -272,6 +285,8 @@ game-assets/                     ← skill klasörünün kendisi (yüklenecek ol
     textures.py                  ←   16 PBR doku seti + 9 skybox preset'i
     cinematic.py                 ←   sinematik key-art renderer'ı (14 preset)
     painted.py                   ←   el boyaması stilize bake ve boyalı dokular
+    realistic.py                 ←   gerçekçi PBR bake (albedo, normal, ORM, Unity mask)
+    audio.py                     ←   ayak sesi, rüzgâr, kuş ve cırcır böceği sesleri (WAV)
     unity.py                     ←   Unity "GameKit" klasörü dışa aktarıcı
   assets/unity/                  ← GameKitImporter.cs (editör) + GameKitPickup.cs + GameKitPulse.cs
   tests/smoke_test.py            ← 2D + 3D hızlı kendi kendine test (~1 dakika)
@@ -333,6 +348,14 @@ shadows** (also in Unity as `GameKitSun`), **grass that bends where the player w
 (`"unity": {"playable": "hero"}` → **Tools > GameKit > Create Playable Demo**: walk, run and jump
 through bending grass under a moving sun, no extra package) and gap-free roofs. Examples:
 `examples/cinematic_village.json`, `examples/playable_demo.json`, guide: [characters.md](game-assets/references/characters.md).
+
+**New in 2.3:** a **realistic PBR look** (`"style": "realistic"` or `--style realistic`). Every model
+is baked into its own atlas with material-aware detail: wood rings, fibres and knots along each
+piece, cut stone and natural rock, brick, mossy roof-tile rows, brushed and rusted metal, woven
+cloth, leaves, soil and plaster, plus edge wear, grime in corners, ground dirt, colour variation and
+baked ambient occlusion. Writes albedo, normal, ORM and a Unity mask map; GLBs carry tangents and the
+Unity importer sets up Built-in, URP and HDRP materials. Example `examples/realistic_village.json`,
+guide [realistic.md](game-assets/references/realistic.md).
 
 **New in 2.1:** a **hand-painted stylized** 3D look
 (`"style": "painted"` or `--style painted`) that bakes every prop into a painterly colour atlas

@@ -26,6 +26,6 @@ Modules
 """
 from . import mesh, props, catalog, export3d, render, textures, cinematic, painted, sdf, characters, unity
 
-__version__ = "2.2.0"
+__version__ = "2.3.0"
 __all__ = ["mesh", "props", "catalog", "export3d", "render", "textures", "cinematic", "painted", "sdf", "characters", "unity",
            "__version__"]

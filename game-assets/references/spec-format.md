@@ -61,8 +61,9 @@ world3d.json` is the minimal legacy-compatible classic kit.
   "format": ["glb", "obj"],               // any of "glb", "obj"
   "mode": "materials",                    // "materials" | "palette" (GLB only)
   "shading": "flat",                      // "flat" | "smooth"
-  "style": "flat",                        // "flat" low-poly | "painted" hand-painted (also --style)
+  "style": "flat",                        // "flat" low-poly | "painted" hand-painted | "realistic" PBR (also --style)
   "painted": { "bands": 3, "wonky": 0.012, "unlit": true },  // painted options, see hand-painted.md
+  "realistic": { "atlas": 1024, "wear": 1.0, "dirt": 1.0, "normal_strength": 3.0, "ao_strength": 1.0 },  // see realistic.md
   "optimize": true,                       // clean_mesh (drop degenerate, weld, drop unused materials)
   "lod": true,                            // build LOD1/LOD2 OBJs for every model (per-model override below)
   "preview": true,                        // write _preview.png contact sheet
@@ -77,7 +78,7 @@ world3d.json` is the minimal legacy-compatible classic kit.
 }
 ```
 
-Per model you can also set `"style"` (`"flat"` / `"painted"`), `"atlas"` (painted atlas
+Per model you can also set `"style"` (`"flat"` / `"painted"` / `"realistic"`, and `"wear"` / `"dirt"` for realistic), `"atlas"` (painted atlas
 size), `"wonky"` and `"seed_paint"`; per texture `"style": "pbr"` keeps a texture unpainted
 in a painted spec. See `references/hand-painted.md`.
 

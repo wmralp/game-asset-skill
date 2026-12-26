@@ -58,6 +58,7 @@ class Mesh:
         self.uv = None                # optional per-vertex UVs, shape (len(v), 2), glTF origin (top-left)
         self.texture = None           # optional baked base-colour image (PIL), see painted.bake()
         self.tex_unlit = False        # True = the texture already holds the lighting (hand-painted)
+        self.tex_maps = None          # realistic PBR bake: {"normal", "orm", ...} PIL images (realistic.bake)
         self.smooth = False           # True = organic surface: smooth-shade (characters)
         self.vn = None                # optional per-vertex normals (len(v), 3)
 
@@ -96,6 +97,7 @@ class Mesh:
         m.uv = None if self.uv is None else self.uv.copy()
         m.texture = self.texture
         m.tex_unlit = self.tex_unlit
+        m.tex_maps = dict(self.tex_maps) if getattr(self, "tex_maps", None) else None
         m.smooth = self.smooth
         m.vn = None if self.vn is None else self.vn.copy()
         for k in ("skin", "anims"):

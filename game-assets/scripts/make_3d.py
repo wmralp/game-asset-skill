@@ -11,6 +11,7 @@ sprites, seamless PBR texture sets, procedural skyboxes, cinematic key art
     python3 scripts/make_3d.py --presets         # cinematic light presets
     python3 scripts/make_3d.py spec.json --only cottage,well --no-art
     python3 scripts/make_3d.py spec.json --style painted   # hand-painted stylized look
+    python3 scripts/make_3d.py spec.json --style realistic # realistic PBR textures (albedo, normal, ORM)
 
 See references/spec-format.md, references/cinematic.md and references/unity-guide.md.
 """
@@ -27,11 +28,13 @@ from gamekit import Palette, export as E2  # noqa: E402
 from gamekit3d import catalog as CAT, export3d as X, render as R, textures as T, cinematic as C  # noqa: E402
 from gamekit3d import unity as U  # noqa: E402
 from gamekit3d import painted as PT  # noqa: E402
+from gamekit3d import realistic as RL  # noqa: E402
 from gamekit3d import characters as CH  # noqa: E402
 from gamekit3d.mesh import merge  # noqa: E402
 
 GENERATOR = "gamekit3d 2.1"
 RESERVED = {"prop", "name", "at", "rotate", "scale", "items", "lod", "preview", "style", "atlas", "wonky", "seed_paint"}
+REAL_KEYS = {"atlas", "wear", "dirt", "normal_strength", "ao_strength"}
 PAINT_KEYS = {"atlas", "bands", "edge_scale", "unlit", "wonky", "saturation", "ground_dark"}
 ART_KEYS = {"name", "model", "prop", "items", "preset", "width", "height", "clip", "atlas", "pose", "pose_t"}
 CHAR_KEYS = {"archetype", "body", "build", "style", "height", "skin", "hair", "hair_color", "beard", "eye_color",
@@ -109,6 +112,22 @@ def _paint(m, ms, meta, opt, index, name):
                    name=name + "_painted")
 
 
+def _real_atlas(m, ms, opt):
+    if ms.get("atlas") or opt.get("atlas"):
+        return int(ms.get("atlas") or opt.get("atlas"))
+    n = int(m.triangle_count())
+    return 512 if n <= 300 else 1024 if n <= 2500 else 2048
+
+
+def _realistic(m, ms, opt, name, atlas=None):
+    """Realistic PBR bake of one model (see gamekit3d/realistic.py and references/realistic.md)."""
+    return RL.bake(m, atlas=int(atlas or _real_atlas(m, ms, opt)), wear=float(ms.get("wear", opt.get("wear", 1.0))),
+                   dirt=float(ms.get("dirt", opt.get("dirt", 1.0))),
+                   normal_strength=float(opt.get("normal_strength", 3.0)),
+                   ao_strength=float(opt.get("ao_strength", 1.0)), seed=int(ms.get("seed_paint", 7)), name=name + "_pbr",
+                   genre=opt.get("_genre"))
+
+
 def _print_list(genre=None, pal_name=None):
     genres = [genre] if genre else list(CAT.GENRES)
     for g in genres:
@@ -142,7 +161,8 @@ def main():
     ap.add_argument("--no-art", action="store_true", help="skip cinematic key art")
     ap.add_argument("--no-preview", action="store_true", help="skip contact sheet previews (faster)")
     ap.add_argument("--no-unity", action="store_true", help="skip the Unity GameKit folder even if the spec asks for it")
-    ap.add_argument("--style", choices=["flat", "painted"], help="override the spec style: flat low-poly or hand-painted")
+    ap.add_argument("--style", choices=["flat", "painted", "realistic"],
+                    help="override the spec style: flat low-poly, hand-painted or realistic PBR")
     ap.add_argument("--quality", choices=sorted(C.QUALITY), help="image and character quality: draft (fast) .. ultra (best, slow)")
     a = ap.parse_args()
     if a.presets:
@@ -175,6 +195,13 @@ def main():
     only = set(x.strip() for x in a.only.split(",") if x.strip()) if a.only else None
     gstyle = a.style or spec.get("style") or gdef.get("style") or "flat"
     paint_opt = spec.get("painted", {})
+    real_opt = dict(spec.get("realistic", {}))
+    bad_r = set(real_opt) - REAL_KEYS - {"_genre"}
+    if bad_r:
+        raise SystemExit("unknown \"realistic\" option(s) %s - choose from %s" % (", ".join(sorted(bad_r)), ", ".join(sorted(REAL_KEYS))))
+    real_opt["_genre"] = spec.get("genre", "")
+    if gstyle not in ("flat", "painted", "realistic"):
+        raise SystemExit("unknown style %r - choose from flat, painted, realistic" % gstyle)
     bad = set(paint_opt) - PAINT_KEYS
     if bad:
         raise SystemExit("unknown \"painted\" option(s) %s - choose from %s" % (", ".join(sorted(bad)), ", ".join(sorted(PAINT_KEYS))))
@@ -203,6 +230,8 @@ def main():
         if style == "painted":
             unbaked = _wonk(m, ms, meta, paint_opt, len(models))
             m = _paint(unbaked, ms, meta, paint_opt, len(models), name)
+        elif style == "realistic":
+            m = _realistic(m, ms, real_opt, name)
         models[name] = m
         files = []
         if "glb" in fmts:
@@ -219,6 +248,9 @@ def main():
             if style == "painted":         # every LOD gets its own (smaller) painted atlas
                 lm_list = [(r, _paint(lm, dict(ms, atlas=max(128, _atlas_for(lm, ms, paint_opt) // 2)),
                                       meta, paint_opt, len(models), name)) for r, lm in lm_list]
+            elif style == "realistic":     # ... and its own half-size PBR maps
+                lm_list = [(r, _realistic(lm, ms, real_opt, name, atlas=max(256, _real_atlas(lm, ms, real_opt) // 2)))
+                           for r, lm in lm_list]
             if lm_list:
                 lods_out[name] = lm_list
             for li, (ratio, lm) in enumerate(lm_list):
@@ -229,7 +261,7 @@ def main():
         lo, hi = m.bounds()
         manifest["models"].append({
             "name": name, "prop": prop, "genre": meta.get("genre", ""), "category": meta.get("category", ""),
-            "style": "painted" if X.has_texture(m) else "flat",
+            "style": ("realistic" if getattr(m, "tex_maps", None) else "painted") if X.has_texture(m) else "flat",
             "triangles": int(m.triangle_count()), "triangles_raw": raw_tris, "materials": len(m.materials),
             "budget": meta.get("budget", ""), "budget_tris": meta.get("budget_tris"), "collider": meta.get("collider"), "spin": bool(meta.get("spin", False)),
             "size_m": [round(float(x), 3) for x in (hi - lo)], "bounds_min": [round(float(x), 3) for x in lo],
@@ -401,9 +433,11 @@ def main():
                 raise SystemExit("art entry needs \"model\", \"prop\" or \"items\": %r" % (ae,))
             if getattr(m, "skin", None) and "idle" in (getattr(m, "anims", None) or {}):
                 m = CH.pose(m, ae.get("pose", "idle"), float(ae.get("pose_t", 0.0)))   # relaxed stance, not the A-pose
-            if gstyle == "painted" and not X.has_texture(m):
+            if gstyle == "painted" and not X.has_texture(m) and not getattr(m, "skin", None):
                 m = X.clean_mesh(m)
                 m = _paint(_wonk(m, {}, {}, paint_opt, 1), {"atlas": ae.get("atlas", 2048)}, {}, paint_opt, 1, ref)
+            elif gstyle == "realistic" and not X.has_texture(m) and not getattr(m, "skin", None):
+                m = _realistic(X.clean_mesh(m), {"atlas": ae.get("atlas", 2048)}, real_opt, ref)
             width, height = int(ae.get("width", 1280)), int(ae.get("height", 720))
             name = str(ae.get("name") or (ref + "_" + preset)).replace(" ", "_")
             if name.lower().endswith(".png"):

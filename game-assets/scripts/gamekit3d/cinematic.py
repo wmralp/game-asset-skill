@@ -886,7 +886,7 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
     f0_all = np.where(metal[:, None] > 0, metal[:, None] * base + (1 - metal[:, None]) * 0.04, 0.04)
 
     def shade_block(world, N, matid, shadow, fog_depth, base_override=None, rough_override=None, metal_override=None,
-                    rim_mul=None):
+                    rim_mul=None, ao_override=None):
         base_c = base[matid] if base_override is None else base_override
         rgh = np.clip(rough[matid] if rough_override is None else rough_override, 0.04, 1.0)
         mtl = metal[matid] if metal_override is None else metal_override
@@ -917,7 +917,9 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
         # ---- hemisphere ambient with shadow-aware AO
         hemi = 0.5 + 0.5 * N[:, 1]
         amb = amb_gnd[None, :] + (amb_sky - amb_gnd)[None, :] * hemi[:, None]
-        ao = (0.42 + 0.58 * shadow)[:, None] if shadows_on else 1.0
+        ao = (0.42 + 0.58 * shadow)[:, None] if shadows_on else np.ones((len(N), 1))
+        if ao_override is not None:
+            ao = ao * ao_override[:, None]
         col += base_c * (1 - mtl[:, None]) * amb * ao
         # ---- environment specular for metals / glossy surfaces
         Rv = 2.0 * ((N * V).sum(1))[:, None] * N - V
@@ -982,7 +984,23 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
         puv = np.asarray(mesh.uv, np.float64)[faces]              # (Mf, 3, 2)
         p_unlit = bool(getattr(mesh, "tex_unlit", False))
         n_mesh_f = len(faces)
-        p_face = np.array([getattr(mm, "texture", None) == "painted" for mm in mats], bool)[fm]
+        p_face = np.array([getattr(mm, "texture", None) in ("painted", "pbr") for mm in mats], bool)[fm]
+        # realistic PBR bakes (realistic.bake): normal, roughness, metallic and AO maps too
+        tmaps = getattr(mesh, "tex_maps", None) or {}
+        pbr_on = "normal" in tmaps and "orm" in tmaps
+        if pbr_on:
+            ntex = np.asarray(tmaps["normal"].convert("RGB"), np.float64) / 255.0 * 2.0 - 1.0
+            otex = np.asarray(tmaps["orm"].convert("RGB"), np.float64) / 255.0
+            # per-face tangent frame from the atlas UVs: Tu = dP/du, Bup = -dP/dv (v grows downward)
+            dP1, dP2 = (B - A)[:n_mesh_f], (C - A)[:n_mesh_f]
+            dU1 = puv[:, 1] - puv[:, 0]
+            dU2 = puv[:, 2] - puv[:, 0]
+            det = dU1[:, 0] * dU2[:, 1] - dU2[:, 0] * dU1[:, 1]
+            det = np.where(np.abs(det) < 1e-12, 1e-12, det)
+            Tu = (dP1 * dU2[:, 1:2] - dP2 * dU1[:, 1:2]) / det[:, None]
+            Tv = (dP2 * dU1[:, 0:1] - dP1 * dU2[:, 0:1]) / det[:, None]
+            f_T = _n(Tu)
+            f_B = _n(-Tv)
         # light level the painting was made for: warm key in front, sky fill behind
         p_gain = float(P.get("paint_gain", 1.0)) * (0.45 + 0.35 * float(np.clip(np.max(key_col) / 3.0, 0.3, 1.2)))
 
@@ -993,6 +1011,10 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
         v = (bu * t[:, 0, 1] + bv * t[:, 1, 1] + bw * t[:, 2, 1]) * pth - 0.5
         alb = _bilinear3(ptex, u, v)
         if not p_unlit:
+            if pbr_on:
+                nt = _bilinear3(ntex, u * (ntex.shape[1] / ptw), v * (ntex.shape[0] / pth))
+                orm = _bilinear3(otex, u * (otex.shape[1] / ptw), v * (otex.shape[0] / pth))
+                return None, (alb, nt, orm)
             return None, alb
         tint = key_col / max(float(np.max(key_col)), 1e-6)
         light = (0.60 + 0.40 * shadow)[:, None] * (0.80 + 0.20 * tint[None, :]) + amb_sky[None, :] * 0.10
@@ -1022,12 +1044,21 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
         depth = (world - eye) @ cf
         matid = FM[f]
         shadow = shadow_factor(world, N, Ldir) if shadows_on else np.ones(len(ii))
-        pm = pc = alb = None
+        pm = pc = alb = pbr_px = None
         if painted:
             pm = f < n_mesh_f
             pm[pm] = p_face[f[pm]]
             if pm.any():
                 pc, alb = painted_color(world[pm], f[pm], shadow[pm])
+                if isinstance(alb, tuple):              # PBR: perturb the normal, use the maps
+                    alb, nt, orm = alb
+                    fp = f[pm]
+                    Nn = N[pm]
+                    Tt = _n(f_T[fp] - (f_T[fp] * Nn).sum(1)[:, None] * Nn)
+                    Bb = _n(f_B[fp] - (f_B[fp] * Nn).sum(1)[:, None] * Nn - (f_B[fp] * Tt).sum(1)[:, None] * Tt)
+                    Np = _n(Tt * nt[:, 0:1] + Bb * nt[:, 1:2] + Nn * np.clip(nt[:, 2:3], 0.2, 1))
+                    N[pm] = Np
+                    pbr_px = (orm[:, 0], orm[:, 1], orm[:, 2])
             else:
                 pm = None
         if use_floor and fl.any():
@@ -1045,15 +1076,31 @@ def render_cinematic(mesh, width=1280, height=720, preset="studio", **overrides)
             base_c[fl] = fb[fl]
             if pm is not None:
                 base_c[pm] = alb
-            rgh_o = np.where(fl, rough[matid], rough[matid])
+            rgh_o = np.where(fl, rough[matid], rough[matid]).astype(np.float64)
+            mtl_o = ao_o = None
+            if pm is not None and pbr_px is not None:
+                rgh_o[pm] = pbr_px[1]
+                mtl_o = metal[matid].astype(np.float64).copy()
+                mtl_o[pm] = pbr_px[2]
+                ao_o = np.ones(len(ii))
+                ao_o[pm] = pbr_px[0]
             rim_m = np.where(fl, 0.10, 1.0)
-            col = shade_block(world, N, matid, shadow, depth, base_override=base_c, rough_override=rgh_o, rim_mul=rim_m)
+            col = shade_block(world, N, matid, shadow, depth, base_override=base_c, rough_override=rgh_o, rim_mul=rim_m,
+                              metal_override=mtl_o, ao_override=ao_o)
         else:
-            bo = None
+            bo = rgh_o = mtl_o = ao_o = None
             if pm is not None:
                 bo = base[matid].copy()
                 bo[pm] = alb
-            col = shade_block(world, N, matid, shadow, depth, base_override=bo)
+                if pbr_px is not None:
+                    rgh_o = rough[matid].astype(np.float64).copy()
+                    rgh_o[pm] = pbr_px[1]
+                    mtl_o = metal[matid].astype(np.float64).copy()
+                    mtl_o[pm] = pbr_px[2]
+                    ao_o = np.ones(len(ii))
+                    ao_o[pm] = pbr_px[0]
+            col = shade_block(world, N, matid, shadow, depth, base_override=bo, rough_override=rgh_o, metal_override=mtl_o,
+                              ao_override=ao_o)
         if pm is not None and pc is not None:     # unlit paint: keep the painted light, add only fog
             fg = (1 - np.exp(-fog_den * depth[pm]))[:, None]
             col[pm] = pc * (1 - fg) + fog_col[None, :] * fg

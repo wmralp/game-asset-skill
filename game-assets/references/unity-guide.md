@@ -58,6 +58,7 @@ GameKit/
   Shaders/GameKitGrass.shader written by the importer for your pipeline (v2.2)
   Models/<name>.obj + .mtl    one OBJ per model (LOD0), metres, pivot at base
   Models/<name>_painted.png   baked colour atlas of a hand-painted model (LODs: Models/LODs/<name>_LODn_painted.png)
+  Models/<name>_albedo.png, _normal.png, _unitymask.png, _orm.png   realistic PBR maps (LODs in Models/LODs/)
   Models/LODs/<name>_LOD1.obj + .mtl, _LOD2.obj + .mtl   (only when the model has LODs)
   Models/glTF/<name>.glb      only when "glb": true in the unity spec (for glTFast users)
   Textures/<set>/<set>_albedo|normal|roughness|ao|height[_metallic].png
@@ -75,6 +76,7 @@ After setup Unity adds `GameKit/Materials/` and `GameKit/Prefabs/` (inside `Asse
 | Trigger | Action |
 |---|---|
 | `OnPreprocessTexture` — files under `GameKit/Textures/` | `*_normal` → Normal Map; `*_roughness`, `*_ao`, `*_height`, `*_metallic`, `*_smoothness`, `*_mask`, `*_emission` → linear (sRGB off); everything else (albedo) sRGB; Repeat wrap; mipmaps on; aniso 4; max size at least 2048 |
+| `OnPreprocessTexture` — `GameKit/Models/**/*_albedo, _normal, _unitymask, _orm.png` | realistic PBR maps: albedo sRGB, normal as Normal Map, mask/ORM linear; Clamp, trilinear, mipmaps, aniso 4, max size at least 2048 |
 | `OnPreprocessTexture` — `GameKit/Models/**/*_painted.png` | hand-painted atlas: sRGB, Clamp wrap (every triangle owns its patch), bilinear, mipmaps, aniso 2, high-quality compression, max size at least 2048 |
 | `OnPreprocessTexture` — `GameKit/Sprites/` | Sprite type, pixels-per-unit from the manifest (`pixels_per_unit`, default 100), alpha is transparency, no mipmaps, Clamp wrap. Multi-frame sheets are sliced horizontally into `<name>_0 ... _n` (Bottom-Center pivot); single sprites stay Single |
 | `OnPreprocessTexture` — `GameKit/Skybox/` | Default texture, sRGB, wrapU Repeat / wrapV Clamp, no mipmaps, max size 4096, aniso 0, NPOT scale off |
@@ -91,6 +93,10 @@ After setup Unity adds `GameKit/Materials/` and `GameKit/Prefabs/` (inside `Asse
    - `glass` — alpha-blended transparent (`alpha < 1`, e.g. window glass, ice), ZWrite off
    - `fx` — unlit **additive** HDR material for flames, halos, portals, runes, beams
      (built from `unlit=True` materials; colour boosted by `emissive_strength`)
+   - `pbr` — realistic model (`"style": "realistic"`): Lit material with the albedo, the
+     normal map and the mask map (R metallic, G occlusion, A smoothness), used as
+     metallic-smoothness + occlusion in Built-in and URP and as `_MaskMap` in HDRP. One per
+     model and one per LOD, named `gk_<model>_pbr`.
    - `painted` — hand-painted model (`"style": "painted"`): the baked atlas on an **Unlit**
      material (`paint_unlit: true`, the light is in the paint) or a Lit one (`"unlit": false`
      in the spec's `painted` block). One per model and one per LOD, named `gk_<model>_painted`.
@@ -113,6 +119,7 @@ pipeline. Prefabs keep working because material assets are updated in place.
 | Material kind | Built-in | URP | HDRP |
 |---|---|---|---|
 | `lit`, `emissive`, `glass` | `Standard` | `Universal Render Pipeline/Lit` | `HDRP/Lit` |
+| `pbr` (realistic atlas) | `Standard` (Albedo, Normal Map, Metallic + Occlusion = mask) | `Universal Render Pipeline/Lit` (Base Map, Normal Map, Metallic Map + Occlusion = mask) | `HDRP/Lit` (Base Map, Normal Map, Mask Map) |
 | `painted` (unlit atlas) | `Unlit/Texture` | `Universal Render Pipeline/Unlit` (Base Map = atlas) | `HDRP/Unlit` (Color Map = atlas) |
 | `fx` (additive, unlit) | `Legacy Shaders/Particles/Additive` (fallback `Sprites/Default`, `Unlit/Transparent`) | `Universal Render Pipeline/Unlit` (Surface Transparent, Blend Additive, SrcAlpha One, ZWrite off, double-sided) | `HDRP/Unlit` (Surface Transparent, Blend Additive, HDR `_EmissiveColor`, ZWrite off, double-sided) |
 

@@ -32,6 +32,7 @@ namespace GameKit.Editor
         public bool unlit; public bool double_sided; public string kind;   // lit | emissive | glass | fx | painted
         public string texture; public bool paint_unlit;                    // painted: baked atlas next to the model
         public float blade_height;                                         // grass: tallest blade (m)
+        public string normal_map; public string mask_map;                  // pbr: realistic atlas maps
     }
     [Serializable] public class GKLod { public string file; public float ratio; public int triangles; }
     [Serializable] public class GKLight { public string color; public float intensity = 1.2f; public float range = 5f; public bool flicker; }
@@ -95,6 +96,19 @@ namespace GameKit.Editor
                 ti.filterMode = FilterMode.Bilinear;
                 ti.mipmapEnabled = true;
                 ti.anisoLevel = 2;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                if (ti.maxTextureSize < 2048) ti.maxTextureSize = 2048;
+            }
+            else if (rel.StartsWith("/Models/") && (file.EndsWith("_albedo") || file.EndsWith("_normal") || file.EndsWith("_unitymask") || file.EndsWith("_orm")))
+            {
+                // realistic PBR atlas maps: albedo (sRGB), normal (normal map), mask/orm (linear data)
+                bool isNormal = file.EndsWith("_normal");
+                ti.textureType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                ti.sRGBTexture = file.EndsWith("_albedo");
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.filterMode = FilterMode.Trilinear;
+                ti.mipmapEnabled = true;
+                ti.anisoLevel = 4;
                 ti.textureCompression = TextureImporterCompression.CompressedHQ;
                 if (ti.maxTextureSize < 2048) ti.maxTextureSize = 2048;
             }
@@ -476,6 +490,52 @@ namespace GameKit.Editor
             mat.SetFloat("_BladeHeight", gm.blade_height > 0.01f ? gm.blade_height : 0.5f);
         }
 
+        // Realistic PBR atlas: albedo + normal + one mask map (R metallic, G occlusion, A smoothness)
+        // that Built-in/URP read as metallic-smoothness and occlusion and HDRP as its mask map.
+        static void ConfigurePbr(Material mat, Pipeline pipe, GKMaterial gm, string root)
+        {
+            var alb = string.IsNullOrEmpty(gm.texture) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(root + "/" + gm.texture);
+            var nrm = string.IsNullOrEmpty(gm.normal_map) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(root + "/" + gm.normal_map);
+            var msk = string.IsNullOrEmpty(gm.mask_map) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(root + "/" + gm.mask_map);
+            if (alb == null) Debug.LogWarning("GameKit: PBR albedo not found: " + gm.texture);
+            SetColor(mat, Color.white);
+            SetTex(mat, alb, "_BaseMap", "_BaseColorMap", "_MainTex");
+            if (nrm != null)
+            {
+                SetTex(mat, nrm, "_BumpMap", "_NormalMap");
+                if (mat.HasProperty("_BumpScale")) mat.SetFloat("_BumpScale", 1f);
+                if (mat.HasProperty("_NormalScale")) mat.SetFloat("_NormalScale", 1f);
+                mat.EnableKeyword("_NORMALMAP");
+                mat.EnableKeyword("_NORMALMAP_TANGENT_SPACE");
+            }
+            if (msk != null)
+            {
+                if (pipe == Pipeline.HDRP)
+                {
+                    SetTex(mat, msk, "_MaskMap");
+                    mat.EnableKeyword("_MASKMAP");
+                    if (mat.HasProperty("_MetallicRemapMax")) mat.SetFloat("_MetallicRemapMax", 1f);
+                    if (mat.HasProperty("_SmoothnessRemapMax")) mat.SetFloat("_SmoothnessRemapMax", 1f);
+                    if (mat.HasProperty("_AORemapMax")) mat.SetFloat("_AORemapMax", 1f);
+                }
+                else
+                {
+                    SetTex(mat, msk, "_MetallicGlossMap");
+                    SetTex(mat, msk, "_OcclusionMap");
+                    mat.EnableKeyword("_METALLICGLOSSMAP");           // Built-in Standard
+                    mat.EnableKeyword("_METALLICSPECGLOSSMAP");       // URP Lit
+                    mat.EnableKeyword("_OCCLUSIONMAP");
+                    if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 1f);
+                    if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 1f);
+                    if (mat.HasProperty("_GlossMapScale")) mat.SetFloat("_GlossMapScale", 1f);
+                    if (mat.HasProperty("_OcclusionStrength")) mat.SetFloat("_OcclusionStrength", 1f);
+                    if (mat.HasProperty("_SmoothnessTextureChannel")) mat.SetFloat("_SmoothnessTextureChannel", 0f);
+                }
+            }
+            SetOpaque(mat, pipe, gm.double_sided);
+            ClearEmission(mat);
+        }
+
         static Material GetOrCreate(string path, Shader shader)
         {
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -547,7 +607,8 @@ namespace GameKit.Editor
                     Shader grass = kind == "grass" ? GrassShader(root, pipe) : null;
                     if (grass != null) sh = grass;
                     var mat = GetOrCreate(root + "/Materials/" + gm.name + ".mat", sh);
-                    if (kind == "painted") ConfigurePainted(mat, pipe, gm, root);
+                    if (kind == "pbr") ConfigurePbr(mat, pipe, gm, root);
+                    else if (kind == "painted") ConfigurePainted(mat, pipe, gm, root);
                     else if (grass != null) ConfigureGrass(mat, gm);
                     else ConfigureMaterial(mat, pipe, gm, kind == "grass" ? "lit" : kind, alpha, estr);
                     EditorUtility.SetDirty(mat);

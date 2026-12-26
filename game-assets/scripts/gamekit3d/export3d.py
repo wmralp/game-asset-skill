@@ -183,7 +183,53 @@ def _shading_for(mesh, mat, shading):
 
 
 def _is_painted(mat):
-    return getattr(mat, "texture", None) == "painted"
+    """The textured atlas material of a baked mesh (hand-painted or realistic PBR)."""
+    return getattr(mat, "texture", None) in ("painted", "pbr")
+
+
+def _pbr_maps(mesh):
+    tm = getattr(mesh, "tex_maps", None) or {}
+    return tm if ("normal" in tm and "orm" in tm) else None
+
+
+def vertex_tangents(pos, nrm, uv, idx):
+    """glTF TANGENT (xyz + handedness w) from UVs (top-left origin). The bitangent
+    cross(N, T) * w points toward decreasing v (image up), the OpenGL normal-map convention."""
+    pos = np.asarray(pos, np.float64)
+    uv = np.asarray(uv, np.float64)
+    tri = np.asarray(idx).reshape(-1, 3)
+    p0, p1, p2 = pos[tri[:, 0]], pos[tri[:, 1]], pos[tri[:, 2]]
+    t0, t1, t2 = uv[tri[:, 0]], uv[tri[:, 1]], uv[tri[:, 2]]
+    e1, e2 = p1 - p0, p2 - p0
+    d1, d2 = t1 - t0, t2 - t0
+    det = d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1]
+    det = np.where(np.abs(det) < 1e-14, 1e-14, det)
+    tu = (e1 * d2[:, 1:2] - e2 * d1[:, 1:2]) / det[:, None]
+    tv = (e2 * d1[:, 0:1] - e1 * d2[:, 0:1]) / det[:, None]
+    T = np.zeros_like(pos)
+    Bt = np.zeros_like(pos)
+    for k in range(3):
+        np.add.at(T, tri[:, k], tu)
+        np.add.at(Bt, tri[:, k], -tv)
+    N = np.asarray(nrm, np.float64)
+    T = T - (T * N).sum(1, keepdims=True) * N
+    ln = np.linalg.norm(T, axis=1, keepdims=True)
+    fallback = np.cross(N, np.where(np.abs(N[:, 1:2]) < 0.9, [[0, 1, 0]], [[1, 0, 0]]))
+    T = np.where(ln > 1e-12, T / np.maximum(ln, 1e-12), fallback / np.maximum(np.linalg.norm(fallback, axis=1, keepdims=True), 1e-12))
+    w = np.where((np.cross(N, T) * Bt).sum(1) < 0, -1.0, 1.0)
+    return np.hstack([T, w[:, None]])
+
+
+def unity_mask(mesh):
+    """One RGBA map Unity can use everywhere: R metallic, G occlusion, B 0, A smoothness.
+    Built-in and URP read it as _MetallicGlossMap (R, A) and _OcclusionMap (G); HDRP as _MaskMap."""
+    from PIL import Image as _I
+    orm = np.asarray(mesh.tex_maps["orm"].convert("RGB"), np.uint8)
+    out = np.zeros(orm.shape[:2] + (4,), np.uint8)
+    out[..., 0] = orm[..., 2]
+    out[..., 1] = orm[..., 0]
+    out[..., 3] = 255 - orm[..., 1]
+    return _I.fromarray(out, "RGBA")
 
 
 def has_texture(mesh):
@@ -261,7 +307,7 @@ def write_glb(mesh, path, shading="flat", mode="materials", name=None, extras=No
         accessors.append(acc)
         return len(accessors) - 1
 
-    def add_prim(pos, nrm, idx, uv, material):
+    def add_prim(pos, nrm, idx, uv, material, tangents=None):
         n = len(pos)
         if n > 65535:
             idx_acc = add_acc(idx.astype(np.uint32), 5125, "SCALAR", 34963)
@@ -271,6 +317,8 @@ def write_glb(mesh, path, shading="flat", mode="materials", name=None, extras=No
              "NORMAL": add_acc(nrm, 5126, "VEC3", 34962)}
         if uv is not None:
             a["TEXCOORD_0"] = add_acc(uv, 5126, "VEC2", 34962)
+        if tangents is not None:
+            a["TANGENT"] = add_acc(tangents.astype(np.float32), 5126, "VEC4", 34962)
         stats["vertices"] += n
         stats["triangles"] += len(idx) // 3
         return {"attributes": a, "indices": idx_acc, "material": material, "mode": 4}
@@ -282,20 +330,32 @@ def write_glb(mesh, path, shading="flat", mode="materials", name=None, extras=No
     prims = []
     if has_texture(mesh):
         # material 0 = painted atlas (textured), the rest = FX / glass / glow parts
-        buf = io.BytesIO()
-        mesh.texture.convert("RGB").save(buf, "PNG", optimize=True)
-        iv = add_view(buf.getvalue())
-        gltf["images"] = [{"bufferView": iv, "mimeType": "image/png", "name": name + "_painted"}]
+        pmaps = _pbr_maps(mesh)
+        imgs = [("albedo" if pmaps else "painted", mesh.texture.convert("RGB"))]
+        if pmaps:
+            imgs += [("normal", pmaps["normal"].convert("RGB")), ("orm", pmaps["orm"].convert("RGB"))]
+        gltf["images"] = []
+        for tag, im in imgs:
+            buf = io.BytesIO()
+            im.save(buf, "PNG", optimize=True)
+            gltf["images"].append({"bufferView": add_view(buf.getvalue()), "mimeType": "image/png", "name": name + "_" + tag})
         # linear + trilinear mips; clamp so atlas patches never pull the far edge in
         gltf["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 33071, "wrapT": 33071}]
-        gltf["textures"] = [{"sampler": 0, "source": 0}]
+        gltf["textures"] = [{"sampler": 0, "source": i} for i in range(len(imgs))]
         gm = []
         for k, m in enumerate(mats):
             faces = np.nonzero(mesh.fm == k)[0]
             if not len(faces):
                 continue
             pos, nrm, idx, uv = _geometry(mesh, faces, "flat")
-            if _is_painted(m):
+            if _is_painted(m) and pmaps:
+                mat = {"name": m.name,
+                       "pbrMetallicRoughness": {"baseColorTexture": {"index": 0},
+                                                "metallicRoughnessTexture": {"index": 2},
+                                                "metallicFactor": 1.0, "roughnessFactor": 1.0},
+                       "normalTexture": {"index": 1, "scale": 1.0},
+                       "occlusionTexture": {"index": 2, "strength": 1.0}}
+            elif _is_painted(m):
                 mat = {"name": m.name, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0},
                                                                 "metallicFactor": 0.0, "roughnessFactor": 0.9}}
                 if getattr(mesh, "tex_unlit", False):
@@ -304,7 +364,8 @@ def write_glb(mesh, path, shading="flat", mode="materials", name=None, extras=No
             else:
                 mat, uv = _gltf_material(m, exts), None
             gm.append(mat)
-            prims.append(add_prim(pos, nrm, idx, uv, len(gm) - 1))
+            tang = vertex_tangents(pos, nrm, uv, idx) if (uv is not None and pmaps and _is_painted(m)) else None
+            prims.append(add_prim(pos, nrm, idx, uv, len(gm) - 1, tang))
         gltf["materials"] = gm
     elif mode == "palette":
         img, uvs = palette_texture(mats)
@@ -488,9 +549,16 @@ def write_obj(mesh, path, shading="flat", extras=None):
     os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
     lines = ["# gamekit3d", "# generator " + GENERATOR, "mtllib " + mtl_name, "o " + mesh.name]
     tex_name = None
+    pmaps = _pbr_maps(mesh) if has_texture(mesh) else None
+    folder = os.path.dirname(os.path.abspath(path))
     if has_texture(mesh):
-        tex_name = os.path.basename(base) + "_painted.png"
-        mesh.texture.convert("RGB").save(os.path.join(os.path.dirname(os.path.abspath(path)), tex_name), optimize=True)
+        tex_name = os.path.basename(base) + ("_albedo.png" if pmaps else "_painted.png")
+        mesh.texture.convert("RGB").save(os.path.join(folder, tex_name), optimize=True)
+    if pmaps:
+        stem = os.path.basename(base)
+        pmaps["normal"].convert("RGB").save(os.path.join(folder, stem + "_normal.png"), optimize=True)
+        pmaps["orm"].convert("RGB").save(os.path.join(folder, stem + "_orm.png"), optimize=True)
+        unity_mask(mesh).save(os.path.join(folder, stem + "_unitymask.png"), optimize=True)
     vo = no = vt = 0
     for k, m in enumerate(mesh.materials):
         faces = np.nonzero(mesh.fm == k)[0]
@@ -517,6 +585,12 @@ def write_obj(mesh, path, shading="flat", extras=None):
         f.write("\n".join(lines) + "\n")
     ml = ["# gamekit3d materials"]
     for m in mesh.materials:
+        if tex_name and _is_painted(m) and pmaps:
+            stem = os.path.basename(base)
+            ml += ["newmtl " + m.name, "Kd 1 1 1", "Ka 0 0 0", "Ks 0.04 0.04 0.04", "Ns 32", "d 1", "illum 2",
+                   "map_Kd " + tex_name, "map_Bump -bm 1.0 " + stem + "_normal.png", "norm " + stem + "_normal.png",
+                   "# gamekit: pbr orm=%s_orm.png unitymask=%s_unitymask.png" % (stem, stem), ""]
+            continue
         if tex_name and _is_painted(m):
             unl = bool(getattr(mesh, "tex_unlit", False))
             ml += ["newmtl " + m.name, "Kd 1 1 1", "Ka 0 0 0", "Ks 0 0 0", "Ns 4", "d 1",
