@@ -200,7 +200,10 @@ LODGroups, colliders, pickup triggers and flicker lights, texture-set materials,
 material and a demo scene (with a time-of-day `GameKitSun` and, for grass, a walker that
 bends it). Tell the user exactly this in two steps: *drag `GameKit` into
 `Assets/` → prefabs appear in `GameKit/Prefabs`; **Tools > GameKit > Create Demo Scene***
-(re-run with **Tools > GameKit > Setup Assets**). Details: `references/unity-guide.md`.
+(re-run with **Tools > GameKit > Setup Assets**). With a character and `"unity":
+{"playable": "<name>"}` (see `examples/playable_demo.json`) the kit also gets a walkable
+demo: **Tools > GameKit > Create Playable Demo**, then Play (WASD, Shift, Space; T changes
+the time of day). Details: `references/unity-guide.md`.
 
 ### 4. Review
 
@@ -262,7 +265,8 @@ import steps for their engine, and anything you approximated. Mention assumption
   `--no-unity`, `--style flat|painted`, `--quality draft|standard|high|ultra`)
 - `tests/smoke_test.py` - quick self-test of the 2D and 3D pipelines (run after edits)
 - `assets/unity/*.cs` - Unity importer (`GameKitImporter`), runtime helpers
-  (`GameKitPickup`, `GameKitPulse`, `GameKitSun`, `GameKitGrassBender`) and
+  (`GameKitPickup`, `GameKitPulse`, `GameKitSun`, `GameKitGrassBender`, `GameKitMeshFlipbook`,
+  `GameKitPlayerController`, `GameKitFollowCamera`, `GameKitDemoHUD`) and
   `assets/unity/shaders/` (GameKit/Grass for URP and Built-in); copied into every kit
 - `references/3d-guide.md` - 3D conventions, primitives, `Kit`, API, textures, skyboxes
 - `references/hand-painted.md` - hand-painted stylized look: rules, options, engines
@@ -281,4 +285,4 @@ import steps for their engine, and anything you approximated. Mention assumption
 - `references/svg-guide.md` - how to hand-write good SVG game assets
 - `references/palettes.json` - 16 curated palettes (add your own here)
 - `examples/` - `puzzle_kit.json`, `neon_arcade.json`, `demo_scene.py`, `world3d.json`,
-  `showcase.json`, `painted_world.json`, `cinematic_village.json`, `genres/{cozy,fps,rpg,moba,horror,puzzle,rhythm,party}.json`
+  `showcase.json`, `painted_world.json`, `cinematic_village.json`, `playable_demo.json`, `genres/{cozy,fps,rpg,moba,horror,puzzle,rhythm,party}.json`

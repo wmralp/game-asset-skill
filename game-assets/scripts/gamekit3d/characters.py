@@ -94,9 +94,9 @@ def _skeleton(H, heads, body, build, apose=42.0):
         j[side + "Hand"] = sh + d * (upper + lower)
         hip = np.array([sx * hip_x, Y(0.522), 0.0])
         j[side + "UpperLeg"] = hip
-        j[side + "LowerLeg"] = np.array([sx * hip_x * 0.93, Y(0.285), 0.004 * H])
-        j[side + "Foot"] = np.array([sx * hip_x * 0.9, max(Y(0.045), 0.06 * H * sy), -0.004 * H])
-        j[side + "Toes"] = np.array([sx * hip_x * 0.92, 0.012 * H, 0.105 * H * (0.85 + 0.15 * sy)])
+        j[side + "LowerLeg"] = np.array([sx * hip_x * 1.02, Y(0.285), 0.004 * H])
+        j[side + "Foot"] = np.array([sx * hip_x * 1.14, max(Y(0.045), 0.06 * H * sy), -0.004 * H])
+        j[side + "Toes"] = np.array([sx * hip_x * 1.2, 0.012 * H, 0.105 * H * (0.85 + 0.15 * sy)])
     info = {"H": H, "hh": hh, "chin": chin, "sy": sy, "fem": fem, "wid": wid, "chibi": chibi,
             "arm_dir": {"Left": np.array([math.sin(a), -math.cos(a), 0]), "Right": np.array([-math.sin(a), -math.cos(a), 0])}}
     return j, info
@@ -475,6 +475,7 @@ def _outfit(archetype, cols, j, info, hair, beard, helmet, cape, hood):
             d = d + 0.003 * H * np.sin(np.arctan2(p[:, 0], p[:, 2]) * 11) * np.clip((top_y - p[:, 1]) / (top_y - hem), 0, 1)
             return np.maximum(d, np.maximum(hem - p[:, 1], p[:, 1] - top_y))
         L.append(("cloth" if archetype != "knight" else "accent", skirt))
+        info["skirt"] = (skirt, hem, top_y)
 
     # armour
     if archetype in ("knight", "soldier"):
@@ -647,14 +648,28 @@ class _Field:
                 self._d[name] = out
         return self._d[name]
 
-    def union(self, names, p):
+    def _chain(self, names, p):
         d = None
         for n in names:
-            if n not in self.parts:
-                continue
             x = self.part(n, p)
             d = x if d is None else S.smin(d, x, self.parts[n].k)
-        return d if d is not None else np.full(len(p), 1e3)
+        return d
+
+    def union(self, names, p):
+        """Smooth union, but the left and right limbs never blend into each other: each side is
+        unioned with the centre parts and the two sides meet with a hard min. Without this the
+        thighs (and the pants over them) grow a web that stretches when the legs swing apart."""
+        names = [n for n in names if n in self.parts]
+        if not names:
+            return np.full(len(p), 1e3)
+        left = [n for n in names if self.parts[n].bone.startswith("Left")]
+        right = [n for n in names if self.parts[n].bone.startswith("Right")]
+        if not left or not right:
+            return self._chain(names, p)
+        centre = [n for n in names if n not in left and n not in right]
+        side_l = self._chain(centre + left, p)
+        side_r = self._chain(centre + right, p)
+        return np.minimum(side_l, side_r)
 
     def skin(self, p):
         d = self.union([n for n in self.order if self.parts[n].layer == "skin"], p)
@@ -979,13 +994,29 @@ def _weights(mesh, field, j, info, n_body, n_skin_end, held_range):
     x = pts[:, 0]
     for b, _ in BONES:
         if b.startswith("Left"):
-            W[:n_skin_end, BONE_INDEX[b]] *= np.clip((x - 0.004 * H) / (0.012 * H), 0, 1)
+            W[:n_skin_end, BONE_INDEX[b]] *= np.clip((x + 0.001 * H) / (0.008 * H), 0, 1)
         elif b.startswith("Right"):
-            W[:n_skin_end, BONE_INDEX[b]] *= np.clip((-x - 0.004 * H) / (0.012 * H), 0, 1)
+            W[:n_skin_end, BONE_INDEX[b]] *= np.clip((-x + 0.001 * H) / (0.008 * H), 0, 1)
     # the middle band (crotch, spine line) follows the hips/spine instead of stretching between legs
-    mid = np.abs(x) < 0.012 * H
-    low = pts[:, 1] < j["Hips"][1]
-    W[:n_skin_end][mid & low, BONE_INDEX["Hips"]] += 0.6
+    # (below the crotch each side belongs to its own leg; a centre band is shared by the hips)
+    mid = np.abs(x) < 0.006 * H
+    low = (pts[:, 1] < j["Hips"][1]) & (pts[:, 1] > j["Hips"][1] - 0.06 * H)
+    W[:n_skin_end][mid & low, BONE_INDEX["Hips"]] += 0.35
+    # skirts, robes and tabards hang from the hips and follow both legs softly, so they swing
+    # instead of tearing apart along the middle when the legs move
+    if info.get("skirt"):
+        sk_fn, hem, top_y = info["skirt"]
+        y = pts[:, 1]
+        on = (np.abs(sk_fn(None, pts)) < 0.02 * H) & (y < top_y) & (y > hem - 0.01 * H)
+        if on.any():
+            t = np.clip((top_y - y[on]) / max(top_y - hem, 1e-6), 0, 1)
+            wl = 1.0 / (1.0 + np.exp(-x[on] / (0.045 * H)))
+            w_leg = 0.2 + 0.5 * t
+            rows = np.nonzero(on)[0]
+            W[rows] = 0.0
+            W[rows, BONE_INDEX["Hips"]] = 1.0 - w_leg
+            W[rows, BONE_INDEX["LeftUpperLeg"]] = w_leg * wl
+            W[rows, BONE_INDEX["RightUpperLeg"]] = w_leg * (1.0 - wl)
     empty = W[:n_skin_end].sum(1) < 1e-3
     if empty.any():
         segs = []
@@ -1180,3 +1211,32 @@ def walk_sheet(mesh, clip="walk", frames=8, directions=1, size=128, **kw):
             row.append(R.render(pm, size, yaw=yaw, **kw))
         rows.append(row)
     return rows
+
+
+# clip -> (frames, ground speed in m/s at 1.75 m height); the frame rate follows the clip length
+GAME_FRAMES = {"idle": (6, 0.0), "walk": (12, 1.45), "run": (10, 3.9)}
+
+
+def animation_frames(mesh, clips=("idle", "walk", "run"), frames=None):
+    """Posed copies of a rigged character for engines that play mesh flipbooks (the Unity
+    GameKit importer does). Returns {"clips": {clip: [Mesh]}, "fps": {clip: fps},
+    "speed": {clip: m/s}, "height": m}. Build the character at a coarse cell (e.g.
+    cell=0.036, ~15k triangles) first: every frame is a full mesh."""
+    out = {"clips": {}, "fps": {}, "speed": {}}
+    lo, hi = mesh.bounds()
+    H = float(hi[1] - lo[1])
+    for c in clips:
+        if c not in (mesh.anims or {}):
+            continue
+        n = int((frames or {}).get(c, GAME_FRAMES.get(c, (8, 0.0))[0]))
+        dur = float(mesh.anims[c]["duration"])
+        fr = []
+        for i in range(n):
+            pm = pose(mesh, c, i / float(n))
+            pm.name = "%s_%s_%02d" % (mesh.name, c, i)
+            fr.append(pm)
+        out["clips"][c] = fr
+        out["fps"][c] = n / dur
+        out["speed"][c] = GAME_FRAMES.get(c, (0, 0.0))[1] * H / 1.75
+    out["height"] = H
+    return out

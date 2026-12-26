@@ -46,6 +46,8 @@ namespace GameKit.Editor
     [Serializable] public class GKSprite { public string name; public string file; public int frame_w; public int frame_h; public int count; }
     [Serializable] public class GKSky { public string name; public string file; }
     [Serializable] public class GKDemo { public string ground_texture; public string sky; }
+    [Serializable] public class GKAnimClip { public string name; public float fps = 12f; public float speed; public string[] frames; }
+    [Serializable] public class GKAnimated { public string name; public float height_m = 1.75f; public GKAnimClip[] clips; }
     [Serializable] public class GKStats { public int models; public int triangles; public int lods; public int materials; public int textures; public int skyboxes; }
     [Serializable]
     public class GKManifest
@@ -53,6 +55,7 @@ namespace GameKit.Editor
         public string generator; public string title; public string genre; public string palette; public float pixels_per_unit = 100f;
         public GKMaterial[] materials; public GKModel[] models; public GKTexture[] textures; public GKSprite[] sprites;
         public GKSky[] skyboxes; public GKDemo demo; public GKStats stats;
+        public GKAnimated[] animated; public string playable;
     }
 
     public class GameKitImporter : AssetPostprocessor
@@ -602,6 +605,19 @@ namespace GameKit.Editor
                 AssetDatabase.SaveAssets();
                 foreach (var m in man.models) BuildPrefab(root, m);
             }
+
+            // 5. animated characters: mesh flipbooks (idle / walk / run) -> <name>_Animated prefabs
+            if (man.animated != null)
+            {
+                foreach (var a in man.animated)
+                {
+                    if (a.clips == null) continue;
+                    foreach (var c in a.clips)
+                        if (c.frames != null) foreach (var f in c.frames) RemapModel(root + "/" + f, mats);
+                }
+                AssetDatabase.SaveAssets();
+                foreach (var a in man.animated) BuildAnimatedPrefab(root, a);
+            }
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("GameKit: set up " + (man.models != null ? man.models.Length : 0) + " models for the " + pipe + " pipeline in " + root);
@@ -673,6 +689,43 @@ namespace GameKit.Editor
             }
             PrefabUtility.SaveAsPrefabAsset(rootGo, root + "/Prefabs/" + m.name + ".prefab");
             UnityEngine.Object.DestroyImmediate(rootGo);
+        }
+
+        static Mesh FirstMesh(string path)
+        {
+            return AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().FirstOrDefault();
+        }
+
+        static void BuildAnimatedPrefab(string root, GKAnimated a)
+        {
+            if (a.clips == null || a.clips.Length == 0) return;
+            string first = null;
+            foreach (var c in a.clips) if (c.frames != null && c.frames.Length > 0) { first = c.frames[0]; break; }
+            if (first == null) return;
+            var firstModel = AssetDatabase.LoadAssetAtPath<GameObject>(root + "/" + first);
+            if (firstModel == null) { Debug.LogWarning("GameKit: animation frames not found for " + a.name); return; }
+            var srcRenderer = firstModel.GetComponentInChildren<MeshRenderer>();
+
+            var go = new GameObject(a.name + "_Animated");
+            var mf = go.AddComponent<MeshFilter>();
+            var mr = go.AddComponent<MeshRenderer>();
+            if (srcRenderer != null) mr.sharedMaterials = srcRenderer.sharedMaterials;
+            var fb = go.AddComponent<GameKit.GameKitMeshFlipbook>();
+            var list = new List<GameKit.GameKitMeshFlipbook.Clip>();
+            foreach (var c in a.clips)
+            {
+                var clip = new GameKit.GameKitMeshFlipbook.Clip { name = c.name, fps = c.fps, speed = c.speed };
+                var meshes = new List<Mesh>();
+                if (c.frames != null) foreach (var f in c.frames) { var me = FirstMesh(root + "/" + f); if (me != null) meshes.Add(me); }
+                clip.frames = meshes.ToArray();
+                list.Add(clip);
+            }
+            fb.clips = list.ToArray();
+            fb.current = list.Any(x => x.name == "idle") ? "idle" : list[0].name;
+            var idle = list.FirstOrDefault(x => x.name == fb.current);
+            if (idle != null && idle.frames.Length > 0) mf.sharedMesh = idle.frames[0];
+            PrefabUtility.SaveAsPrefabAsset(go, root + "/Prefabs/" + a.name + "_Animated.prefab");
+            UnityEngine.Object.DestroyImmediate(go);
         }
 
         static Bounds BoundsOf(GameObject go)
@@ -843,6 +896,172 @@ namespace GameKit.Editor
 
             EditorSceneManager.SaveScene(scene, root + "/GameKit_Demo.unity");
             Debug.Log("GameKit: demo scene saved to " + root + "/GameKit_Demo.unity");
+        }
+
+        static string FindKitRoot(out GKManifest man)
+        {
+            man = null;
+            string best = null;
+            foreach (var g in AssetDatabase.FindAssets("gamekit_unity"))
+            {
+                string p = AssetDatabase.GUIDToAssetPath(g);
+                if (!p.EndsWith(ManifestName)) continue;
+                string root = Path.GetDirectoryName(p).Replace('\\', '/');
+                var m = LoadManifest(root);
+                if (m == null) continue;
+                bool playable = !string.IsNullOrEmpty(m.playable);
+                if (best == null || (playable && string.IsNullOrEmpty(man.playable))) { best = root; man = m; }
+            }
+            return best;
+        }
+
+        // Walk around the kit: a controllable character on a grass field, the kit's props around it,
+        // a time-of-day sun that runs a 4-minute day, and a follow camera.
+        [MenuItem("Tools/GameKit/Create Playable Demo")]
+        public static void CreatePlayableDemo()
+        {
+            GKManifest man;
+            string root = FindKitRoot(out man);
+            if (root == null) { Debug.LogWarning("GameKit: no " + ManifestName + " found."); return; }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            var pipe = CurrentPipeline();
+
+            // sun
+            GameKit.GameKitSun sun = null;
+            foreach (var l in UnityEngine.Object.FindObjectsOfType<Light>())
+            {
+                if (l.type != LightType.Directional) continue;
+                sun = l.gameObject.GetComponent<GameKit.GameKitSun>() ?? l.gameObject.AddComponent<GameKit.GameKitSun>();
+                sun.timeOfDay = 9.5f;
+                sun.dayLengthMinutes = 4f;
+                sun.Apply();
+            }
+
+            // ground
+            float half = 22f;
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            ground.name = "Ground";
+            ground.transform.localScale = new Vector3(half * 2f / 10f, 1f, half * 2f / 10f);
+            Material groundMat = null;
+            string gt = man.demo != null ? man.demo.ground_texture : null;
+            if (!string.IsNullOrEmpty(gt)) groundMat = AssetDatabase.LoadAssetAtPath<Material>(root + "/Materials/" + gt + "_mat.mat");
+            if (groundMat == null)
+            {
+                EnsureFolder(root, "Materials");
+                groundMat = GetOrCreate(root + "/Materials/gk_ground.mat", LitShader(pipe));
+                SetColor(groundMat, new Color(0.34f, 0.44f, 0.26f, 1f));
+                SetSurface(groundMat, 0f, 0.9f);
+                SetOpaque(groundMat, pipe, false);
+                ClearEmission(groundMat);
+                EditorUtility.SetDirty(groundMat);
+                AssetDatabase.SaveAssets();
+            }
+            ground.GetComponent<MeshRenderer>().sharedMaterial = groundMat;
+
+            // grass field (tiles of the 2 x 2 m grass_patch)
+            var models = (man.models ?? new GKModel[0]).ToList();
+            var grassModel = models.FirstOrDefault(x => x.name.StartsWith("grass_patch"));
+            if (grassModel != null)
+            {
+                var gp = AssetDatabase.LoadAssetAtPath<GameObject>(root + "/Prefabs/" + grassModel.name + ".prefab");
+                var field = new GameObject("Grass Field");
+                if (gp != null)
+                {
+                    for (int ix = -3; ix <= 3; ix++)
+                        for (int iz = -3; iz <= 3; iz++)
+                        {
+                            var g = (GameObject)PrefabUtility.InstantiatePrefab(gp);
+                            g.transform.SetParent(field.transform, false);
+                            g.transform.localPosition = new Vector3(ix * 2f, 0f, iz * 2f);
+                            g.transform.localRotation = Quaternion.Euler(0f, ((ix * 7 + iz * 13) % 4) * 90f, 0f);
+                        }
+                }
+            }
+
+            // the kit's other props in a ring around the field
+            var props = models.Where(x => !x.name.StartsWith("grass_patch") && x.category != "character").OrderByDescending(x => x.height_m).ToList();
+            float ring = 11f;
+            for (int i = 0; i < props.Count && i < 24; i++)
+            {
+                var pf = AssetDatabase.LoadAssetAtPath<GameObject>(root + "/Prefabs/" + props[i].name + ".prefab");
+                if (pf == null) continue;
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(pf);
+                float a = (i / (float)Mathf.Min(props.Count, 24)) * Mathf.PI * 2f + 0.4f;
+                float r = ring + (i % 3) * 2.5f;
+                go.transform.position = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                go.transform.rotation = Quaternion.LookRotation(-go.transform.position.normalized, Vector3.up);
+            }
+
+            // player
+            var anim = man.animated != null ? man.animated.FirstOrDefault(x => x.name == man.playable) ?? man.animated.FirstOrDefault() : null;
+            var player = new GameObject("Player");
+            player.transform.position = new Vector3(0f, 0.05f, -1f);
+            float h = anim != null ? Mathf.Max(0.8f, anim.height_m) : 1.75f;
+            GameObject body = null;
+            if (anim != null)
+            {
+                var ap = AssetDatabase.LoadAssetAtPath<GameObject>(root + "/Prefabs/" + anim.name + "_Animated.prefab");
+                if (ap != null) body = (GameObject)PrefabUtility.InstantiatePrefab(ap);
+            }
+            if (body == null)
+            {
+                body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                UnityEngine.Object.DestroyImmediate(body.GetComponent<Collider>());
+                body.transform.localPosition = new Vector3(0f, h * 0.5f, 0f);
+                body.transform.localScale = new Vector3(0.5f, h * 0.5f, 0.5f);
+                Debug.Log("GameKit: no animated character in the kit; using a capsule. Add \"unity\": {\"playable\": true} and a character to the spec.");
+            }
+            body.name = "Body";
+            body.transform.SetParent(player.transform, false);
+            var cc = player.AddComponent<CharacterController>();
+            cc.height = h;
+            cc.radius = Mathf.Clamp(h * 0.16f, 0.2f, 0.45f);
+            cc.center = new Vector3(0f, h * 0.5f + 0.02f, 0f);
+            cc.stepOffset = Mathf.Min(0.3f, h * 0.2f);
+            var pc = player.AddComponent<GameKit.GameKitPlayerController>();
+            var fb = player.GetComponentInChildren<GameKit.GameKitMeshFlipbook>();
+            pc.flipbook = fb;
+            if (anim != null && anim.clips != null)
+            {
+                var w = anim.clips.FirstOrDefault(c => c.name == "walk");
+                var rn = anim.clips.FirstOrDefault(c => c.name == "run");
+                if (w != null && w.speed > 0.1f) pc.walkSpeed = w.speed;
+                if (rn != null && rn.speed > 0.1f) pc.runSpeed = rn.speed;
+            }
+            var bender = player.AddComponent<GameKit.GameKitGrassBender>();
+            bender.radius = 0.5f;
+
+            // camera
+            var cam = Camera.main;
+            if (cam == null)
+            {
+                var cgo = new GameObject("Main Camera");
+                cgo.tag = "MainCamera";
+                cam = cgo.AddComponent<Camera>();
+                cgo.AddComponent<AudioListener>();
+            }
+            cam.nearClipPlane = 0.1f;
+            cam.farClipPlane = 300f;
+            cam.transform.position = player.transform.position + new Vector3(0f, 2.6f, -4.5f);
+            var follow = cam.gameObject.AddComponent<GameKit.GameKitFollowCamera>();
+            follow.target = player.transform;
+            follow.lookHeight = h * 0.78f;
+            var hud = cam.gameObject.AddComponent<GameKit.GameKitDemoHUD>();
+            hud.sun = sun;
+            pc.cameraTransform = cam.transform;
+
+            // sky
+            string skyName = man.demo != null ? man.demo.sky : null;
+            if (string.IsNullOrEmpty(skyName) && man.skyboxes != null && man.skyboxes.Length > 0) skyName = man.skyboxes[0].name;
+            if (!string.IsNullOrEmpty(skyName))
+            {
+                var sky = AssetDatabase.LoadAssetAtPath<Material>(root + "/Materials/" + skyName + "_skybox.mat");
+                if (sky != null) RenderSettings.skybox = sky;
+            }
+
+            EditorSceneManager.SaveScene(scene, root + "/GameKit_Playable.unity");
+            Debug.Log("GameKit: playable demo saved to " + root + "/GameKit_Playable.unity - press Play. WASD to walk, Shift to run, T to change the time.");
         }
     }
 }

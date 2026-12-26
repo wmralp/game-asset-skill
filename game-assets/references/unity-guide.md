@@ -51,6 +51,9 @@ GameKit/
   Runtime/GameKitPulse.cs     emission flicker + light pulse on glowing prefabs
   Runtime/GameKitSun.cs       time-of-day sun for the directional light (v2.2)
   Runtime/GameKitGrassBender.cs  grass bends where the player walks (v2.2)
+  Runtime/GameKitMeshFlipbook.cs  plays idle/walk/run frame meshes (v2.2)
+  Runtime/GameKitPlayerController.cs, GameKitFollowCamera.cs, GameKitDemoHUD.cs  playable demo (v2.2)
+  Models/Anim/<character>/    flipbook frames (with "playable" / "animated")
   Editor/ShaderTemplates/     GameKit/Grass shader for URP and Built-in (v2.2)
   Shaders/GameKitGrass.shader written by the importer for your pipeline (v2.2)
   Models/<name>.obj + .mtl    one OBJ per model (LOD0), metres, pivot at base
@@ -320,6 +323,34 @@ duplicate class names.
 **Tools > GameKit > Setup Assets** overwrites material properties and rebuilds prefabs.
 For permanent changes, tweak the source prop (collider category, emissive strength,
 `tags`) and regenerate.
+
+### Playable demo (v2.2)
+
+Add a character and `"unity": {"playable": "<character name>"}` (or `true` for the first
+character) to the spec - `examples/playable_demo.json` is a complete one. The kit then
+holds `Models/Anim/<name>/` (idle 6, walk 12 and run 10 posed frames of a ~10k-triangle
+version of the character) and the importer builds `Prefabs/<name>_Animated.prefab`, a
+`GameKitMeshFlipbook` that swaps the frame meshes. It needs no package and works in Built-in,
+URP and HDRP. **Tools > GameKit > Create Playable Demo** writes `GameKit_Playable.unity`:
+
+- the character on a `CharacterController` with `GameKitPlayerController` (WASD / arrows,
+  Shift run, Space jump; camera-relative; walk/run speeds taken from the clips so the feet
+  do not slide) and `GameKitGrassBender`;
+- a 14 x 14 m field of `grass_patch` tiles (if the kit has grass), the kit's other props in
+  a ring around it, the demo ground texture and skybox;
+- `GameKitSun` on the directional light running a 4-minute day from 09:30;
+- the main camera with `GameKitFollowCamera` (right mouse to look, wheel to zoom, it pulls
+  in when a wall is behind it) and `GameKitDemoHUD` (help text; T / Shift+T one hour on /
+  back, C clouds, P pause the day, H hide).
+
+The scripts read the old Input Manager or, when the project uses only the new Input System
+package, `Keyboard.current` / `Mouse.current`. They are a starting point for your own game:
+keep the prefab and swap the controller, or keep the controller and replace the flipbook
+with an Animator once you import the skinned GLB.
+
+Spec keys in `"unity"`: `playable` (name or `true`), `animated` (`true` or a list of
+character names: flipbook frames for more characters), `anim_cell` (0.036 m; smaller =
+more detail and bigger files, about 0.7 MB per frame at the default).
 
 ### Characters (v2.2)
 

@@ -32,6 +32,9 @@ from .export3d import write_obj, write_glb, GENERATOR
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 UNITY_SRC = os.path.normpath(os.path.join(_HERE, "..", "..", "assets", "unity"))
+RUNTIME_SCRIPTS = ("GameKitPickup.cs", "GameKitPulse.cs", "GameKitSun.cs", "GameKitGrassBender.cs",
+                   "GameKitMeshFlipbook.cs", "GameKitPlayerController.cs", "GameKitFollowCamera.cs",
+                   "GameKitDemoHUD.cs")
 
 PICKUPS = {"coin", "gem", "star", "heart"}
 MESH_COLLIDER = {"rock", "gem", "coin", "star", "heart", "mushroom"}
@@ -51,6 +54,10 @@ TR
    Dokular: GameKit/Materials/<doku>_mat malzemesini zemine ver.
    Isikli prop'lar (kamp atesi, fener, mesale...) prestabinda cocuk Point Light ve
    GameKitPulse (titresim) bileseni ile gelir; FX malzemeleri (alev, hale, portal) additive cizilir.
+4. Oynanabilir demo (kitte animasyonlu karakter varsa): Tools > GameKit > Create Playable Demo,
+   sonra Play. WASD / ok tuslari yuru, Shift kos, Space zipla, sag fare tusu etrafa bak,
+   tekerlek yakinlas, T saati 1 saat ileri al (Shift+T geri), C bulut, P gunu durdur, H yardimi gizle.
+   Cimler karakterin gectigi yerde egilir, gunes 4 dakikada bir gunu tamamlar.
 
 EN
 1. Drag this "GameKit" folder into your project's Assets/ folder.
@@ -62,6 +69,10 @@ EN
    Skybox: Window > Rendering > Lighting > Environment > Skybox Material.
    Light props (campfire, lamps, torches...) come with a child Point Light and a GameKitPulse
    flicker component; FX materials (flames, halos, portals) are drawn additively.
+4. Playable demo (when the kit has an animated character): Tools > GameKit > Create Playable Demo,
+   then press Play. WASD / arrows walk, Shift runs, Space jumps, right mouse looks around, the
+   wheel zooms, T moves the clock 1 hour on (Shift+T back), C toggles clouds, P pauses the day,
+   H hides the help. Grass bends where the character walks; the sun runs a 4-minute day.
 
 Notes: 1 unit = 1 metre, pivot at the base, +Z forward. Pickups get a trigger collider and the
 GameKitPickup spin/bob script. Models are vertex-deduplicated and carry LOD1/LOD2 meshes
@@ -149,13 +160,18 @@ def _light_for(name, mesh, meta):
 
 def export_unity(out_dir, models=None, textures=None, sprites=None, skyboxes=None, kinds=None,
                  pixels_per_unit=100, palette_name="", glb=False, meta=None, lods=None, demo=None,
-                 genre="", shading="flat", title=""):
+                 genre="", shading="flat", title="", animated=None, playable=None):
     """Write the GameKit folder.
 
     kinds   maps model name -> prop kind (classic names drive collider/pickup defaults)
     meta    optional maps model name -> catalog metadata (collider, category, spin, tags, budget)
     lods    optional maps model name -> [(ratio, Mesh), ...] already decimated (LOD1, LOD2)
     demo    optional dict: {"ground_texture": name|None, "sky": name|None}
+    animated  optional maps character name -> {"clips": {clip: [Mesh, ...]}, "fps": {clip: float},
+              "speed": {clip: m/s}, "height": m}: posed frame meshes (see animation_frames()), written
+              as Models/Anim/<name>/<name>_<clip>_NN.obj and turned into a flipbook prefab
+              <name>_Animated by the importer (plays in Unity with no extra package)
+    playable  optional character name for Tools > GameKit > Create Playable Demo
     """
     models = models or {}
     kinds = kinds or {}
@@ -165,20 +181,25 @@ def export_unity(out_dir, models=None, textures=None, sprites=None, skyboxes=Non
     for sub in ("Editor", "Runtime", "Models", "Models/LODs", "Textures", "Sprites", "Skybox"):
         os.makedirs(os.path.join(root, sub), exist_ok=True)
     shutil.copy(os.path.join(UNITY_SRC, "GameKitImporter.cs"), os.path.join(root, "Editor"))
-    shutil.copy(os.path.join(UNITY_SRC, "GameKitPickup.cs"), os.path.join(root, "Runtime"))
-    shutil.copy(os.path.join(UNITY_SRC, "GameKitPulse.cs"), os.path.join(root, "Runtime"))
-    shutil.copy(os.path.join(UNITY_SRC, "GameKitSun.cs"), os.path.join(root, "Runtime"))
-    shutil.copy(os.path.join(UNITY_SRC, "GameKitGrassBender.cs"), os.path.join(root, "Runtime"))
+    for fn in RUNTIME_SCRIPTS:
+        shutil.copy(os.path.join(UNITY_SRC, fn), os.path.join(root, "Runtime"))
     os.makedirs(os.path.join(root, "Editor", "ShaderTemplates"), exist_ok=True)
     for fn in sorted(os.listdir(os.path.join(UNITY_SRC, "shaders"))):
         shutil.copy(os.path.join(UNITY_SRC, "shaders", fn), os.path.join(root, "Editor", "ShaderTemplates"))
     with open(os.path.join(root, "README_UNITY.txt"), "w", encoding="utf-8") as f:
         f.write(README)
 
-    mats = _unique_materials(models)
+    animated = animated or {}
+    pool = dict(models)
+    for an, ad in animated.items():
+        for cl, frames in ad["clips"].items():
+            for i, fm in enumerate(frames):
+                pool["__anim_%s_%s_%d" % (an, cl, i)] = fm
+    mats = _unique_materials(pool)
     man = {"generator": GENERATOR, "title": title, "genre": genre, "palette": palette_name,
            "pixels_per_unit": pixels_per_unit, "materials": mats,
-           "models": [], "textures": [], "sprites": [], "skyboxes": [], "demo": {}}
+           "models": [], "textures": [], "sprites": [], "skyboxes": [], "demo": {}, "animated": [],
+           "playable": ""}
     total_tris = 0
     lod_count = 0
     used_lods_dir = False
@@ -239,6 +260,21 @@ def export_unity(out_dir, models=None, textures=None, sprites=None, skyboxes=Non
         fn = sname + "_equirect.png"
         img.save(os.path.join(root, "Skybox", fn), optimize=True)
         man["skyboxes"].append({"name": sname, "file": "Skybox/" + fn})
+    for an, ad in animated.items():
+        adir = os.path.join(root, "Models", "Anim", an)
+        os.makedirs(adir, exist_ok=True)
+        rec = {"name": an, "height_m": round(float(ad.get("height", 1.75)), 3), "clips": []}
+        for cl, frames in ad["clips"].items():
+            files = []
+            for i, fm in enumerate(frames):
+                fn = "%s_%s_%02d.obj" % (an, cl, i)
+                write_obj(fm, os.path.join(adir, fn), "smooth")
+                files.append("Models/Anim/%s/%s" % (an, fn))
+            rec["clips"].append({"name": cl, "fps": round(float(ad.get("fps", {}).get(cl, 12.0)), 3),
+                                 "speed": round(float(ad.get("speed", {}).get(cl, 0.0)), 3), "frames": files})
+        man["animated"].append(rec)
+    if playable:
+        man["playable"] = playable if playable in animated else (next(iter(animated)) if animated else "")
     d = dict(demo or {})
     ground = d.get("ground_texture")
     if ground is None and textures:

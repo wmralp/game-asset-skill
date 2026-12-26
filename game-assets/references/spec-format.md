@@ -222,7 +222,10 @@ for every art entry and character. `make_3d.py --quality` overrides it for one r
 `Models/glTF/<name>.glb`; `ground_texture` and `sky` pick the demo-scene ground texture and
 skybox by name (default: the first texture / first skybox). An empty object `{}` is
 enough to write the folder. The kit title comes from the top-level `"title"`; a `"title"`
-key inside `"unity"` is ignored. Full details: [unity-guide.md](unity-guide.md).
+key inside `"unity"` is ignored. v2.2: `playable` (a character name or `true`) adds
+walkable flipbook frames for that character and **Tools > GameKit > Create Playable Demo**;
+`animated` (`true` or a list of character names) adds frames for more characters;
+`anim_cell` (0.036) sets their detail. Full details: [unity-guide.md](unity-guide.md).
 
 ## Output folder
 

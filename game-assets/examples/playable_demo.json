@@ -1,0 +1,29 @@
+{
+  "title": "GameKit playable demo",
+  "genre": "cozy",
+  "out": "out/playable_demo",
+  "format": ["glb", "obj"],
+  "preview": true,
+  "models": [
+    {"prop": "grass_patch"},
+    {"prop": "cottage"},
+    {"prop": "cabin"},
+    {"prop": "well"},
+    {"prop": "campfire"},
+    {"prop": "lantern_post"},
+    {"prop": "bench"},
+    {"prop": "pine_tree"},
+    {"prop": "round_tree"},
+    {"prop": "bush"},
+    {"prop": "rock"},
+    {"prop": "barrel"},
+    {"prop": "crate"},
+    {"prop": "scarecrow"}
+  ],
+  "characters": [
+    {"name": "hero", "archetype": "adventurer", "quality": "draft"}
+  ],
+  "textures": [{"type": "grass", "size": 512}],
+  "skybox": [{"preset": "day", "name": "sky_day", "equirect": 1024}],
+  "unity": {"playable": "hero", "ground_texture": "grass", "sky": "sky_day"}
+}

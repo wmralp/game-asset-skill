@@ -27,6 +27,11 @@ aynı elden çıkmış gibi görünür.
 - **Yürüdüğün yere göre eğilen çimler:** `grass_patch` modeli ve Unity'de `GameKitGrassBender`.
   Oyuncuya ekleyince çimler ondan uzağa eğilir, arkasında iz bırakır ve yavaşça geri kalkar;
   rüzgârda da sallanır. URP ve Built-in için `GameKit/Grass` shader'ı kendiliğinden kurulur.
+- **Oynanabilir Unity demosu:** spec'e bir karakter ve `"unity": {"playable": "hero"}` ekle
+  (hazır örnek: `examples/playable_demo.json`), Unity'de **Tools > GameKit > Create Playable Demo**
+  menüsünü çalıştır ve Play'e bas. WASD ile yürü, Shift ile koş, Space ile zıpla, sağ fare tuşuyla
+  etrafa bak; T saati ileri alır. Karakter bekleme, yürüme ve koşma animasyonlu, ek paket gerekmez;
+  çimler geçtiğin yerde eğilir, güneş 4 dakikada bir günü tamamlar.
 - **Çatı boşlukları giderildi:** ev, kulübe, kuyu, ilan tahtası ve anıt mezar çatıları artık
   sırtta birleşen tek parça; çatı ile duvar arasındaki üçgen boşluklar kapandı.
 
@@ -236,6 +241,7 @@ python3 scripts/make_3d.py examples/genres/fps.json --only fps_rifle --no-art --
 python3 scripts/make_3d.py examples/painted_world.json                 # el boyaması stilize set
 python3 scripts/make_3d.py examples/genres/rpg.json --style painted    # herhangi bir spec, boyalı
 python3 scripts/make_3d.py examples/cinematic_village.json             # karakterler, güneş, efektler, video
+python3 scripts/make_3d.py examples/playable_demo.json                 # Unity'de oynanabilir demo
 python3 scripts/make_3d.py examples/genres/cozy.json --quality high    # daha yüksek görüntü kalitesi
 python3 tests/smoke_test.py                                            # ~1 dakikalık kendi kendine test
 ```
@@ -323,8 +329,10 @@ names, `idle`/`walk`/`run` in GLB), optional **image quality** (`draft` to `ultr
 effects** (god rays, lens flare, anamorphic streaks, ground mist, 7 film looks, camera clips
 including a sun **timelapse**), a **time-of-day sun with realistic contact-hardening soft
 shadows** (also in Unity as `GameKitSun`), **grass that bends where the player walks** (Unity
-`GameKitGrassBender` + `GameKit/Grass` shader for URP and Built-in) and gap-free roofs. Example:
-`examples/cinematic_village.json`, guide: [characters.md](game-assets/references/characters.md).
+`GameKitGrassBender` + `GameKit/Grass` shader for URP and Built-in), a **playable Unity demo**
+(`"unity": {"playable": "hero"}` → **Tools > GameKit > Create Playable Demo**: walk, run and jump
+through bending grass under a moving sun, no extra package) and gap-free roofs. Examples:
+`examples/cinematic_village.json`, `examples/playable_demo.json`, guide: [characters.md](game-assets/references/characters.md).
 
 **New in 2.1:** a **hand-painted stylized** 3D look
 (`"style": "painted"` or `--style painted`) that bakes every prop into a painterly colour atlas

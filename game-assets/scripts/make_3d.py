@@ -183,6 +183,7 @@ def main():
                 "quality": gquality, "models": [], "characters": [], "sprites": [], "textures": [], "skyboxes": [], "art": []}
     previews, models, kinds, metas, lods_out, model_files = [], {}, {}, {}, {}, {}
     tex_maps, sprite_imgs, sky_imgs = {}, [], {}
+    char_kw = {}
 
     # ------------------------------------------------------------- models --
     for ms in spec.get("models", []):
@@ -254,6 +255,7 @@ def main():
             kw["anims"] = tuple(kw["anims"])
         t0 = time.time()
         m = CH.character(palette=pal, name=name, **kw)
+        char_kw[name] = kw
         models[name] = m
         kinds[name] = "character"
         metas[name] = {"collider": "cyl", "category": "character", "spin": False, "tags": ["character", cs.get("archetype", "")]}
@@ -438,10 +440,32 @@ def main():
     if spec.get("unity") and not a.no_unity:
         uopt = spec["unity"] if isinstance(spec["unity"], dict) else {}
         demo = {"ground_texture": uopt.get("ground_texture"), "sky": uopt.get("sky")}
+        # animated flipbook characters: "animated": true (all) or a list of names; "playable" adds its one
+        anim_names = uopt.get("animated", False)
+        if anim_names is True:
+            anim_names = list(char_kw)
+        elif not anim_names:
+            anim_names = []
+        playable = uopt.get("playable")
+        if playable is True:
+            playable = anim_names[0] if anim_names else None
+        if playable and playable not in anim_names and playable in char_kw:
+            anim_names = list(anim_names) + [playable]
+        animated = {}
+        for an in anim_names:
+            if an not in char_kw:
+                raise SystemExit("unity \"animated\"/\"playable\" names unknown character %r" % an)
+            t0 = time.time()
+            ckw = dict(char_kw[an], quality="draft")
+            game_m = CH.character(palette=pal, name=an, cell=float(uopt.get("anim_cell", 0.036)), **ckw)
+            animated[an] = CH.animation_frames(game_m)
+            nfr = sum(len(v) for v in animated[an]["clips"].values())
+            print("  anim    %-18s %5d tris x %d frames  %.1fs" % (an, game_m.triangle_count(), nfr, time.time() - t0))
         root = U.export_unity(os.path.join(out, "unity"), models, tex_maps, sprite_imgs, sky_imgs, kinds,
                               pixels_per_unit=uopt.get("pixels_per_unit", 100), palette_name=pal.name,
                               glb=uopt.get("glb", False), meta=metas, lods=lods_out, demo=demo,
-                              genre=genre, shading=shading, title=spec.get("title", ""))
+                              genre=genre, shading=shading, title=spec.get("title", ""),
+                              animated=animated, playable=playable)
         manifest["unity"] = os.path.relpath(root, out)
         print("unity folder: %s (drag GameKit into Assets/)" % root)
 

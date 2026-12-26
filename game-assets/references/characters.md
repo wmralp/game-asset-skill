@@ -51,6 +51,9 @@ In a spec, use the `characters` list ([spec-format.md](spec-format.md#characters
   plates, pauldrons, greaves, cape, hood and helmet sit on the body with a real thickness;
   hidden body surface under the cloth is removed, so the mesh stays light and there is no
   z-fighting.
+- **Clean deformation:** the left and right limbs never melt into each other, feet stand
+  slightly apart, and skirts, robes and tabards hang from the hips and follow both legs, so
+  walking and running do not stretch webs between the legs.
 - **Smooth shading:** organic materials are smooth-shaded (per-vertex normals) in previews,
   key art, GLB and OBJ.
 
@@ -65,6 +68,11 @@ Left/RightToes`. Bind pose: A-pose (arms 42° down). Clips: `idle` (2.4 s breath
   the skinned GLB in `Models/glTF/`. Import the GLB with glTFast (Package Manager:
   `com.unity.cloud.gltfast`) to get the Animator clips; set the rig to Humanoid if you
   want to retarget other humanoid animations onto it.
+- **Unity without any package:** `"unity": {"playable": "<name>"}` (or `"animated": true`)
+  also writes idle/walk/run frame meshes of a ~10k-triangle version and a ready
+  `<name>_Animated` prefab that plays them (`GameKitMeshFlipbook`); **Tools > GameKit > Create
+  Playable Demo** puts it on a controller. `characters.animation_frames(mesh)` gives the same
+  frames in Python.
 - **Godot 4, Blender, three.js, Babylon:** open the GLB directly, the clips are listed by
   name.
 

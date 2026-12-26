@@ -29,6 +29,13 @@ Sürümler / versions follow [Semantic Versioning](https://semver.org/).
 - **Unity `GameKitSun`:** directional light that follows the time of day (angle, colour
   temperature, intensity, soft shadows, ambient), used by the demo scene; the demo also
   adds a grass-bending walker when the kit has grass.
+- **Playable Unity demo:** `"unity": {"playable": "<character>"}` writes idle/walk/run flipbook
+  frames (`Models/Anim/`, ~10k triangles each, `anim_cell`), the importer builds
+  `<name>_Animated` prefabs (`GameKitMeshFlipbook`, no package needed) and
+  **Tools > GameKit > Create Playable Demo** builds a walkable scene: `GameKitPlayerController`
+  (WASD, Shift run, Space jump, old and new Input System), `GameKitFollowCamera`,
+  `GameKitDemoHUD` (time-of-day keys), a grass field that bends under the player and a
+  4-minute day. Example `examples/playable_demo.json`.
 - Example `examples/cinematic_village.json`.
 
 ### Düzeltmeler / Fixed

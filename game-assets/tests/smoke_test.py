@@ -23,7 +23,7 @@ sys.path.insert(0, SCRIPTS)
 
 SPEC_3D = {
     "title": "Smoke test", "genre": "cozy", "lod": True,
-    "unity": {"pixels_per_unit": 100, "ground_texture": "cobblestone", "sky": "sky_day"},
+    "unity": {"pixels_per_unit": 100, "ground_texture": "cobblestone", "sky": "sky_day", "playable": "hero"},
     "models": [
         {"prop": "crate"},
         {"prop": "coin"},
@@ -98,7 +98,17 @@ def main():
         kinds = [m["kind"] for m in um["materials"]]
         if "painted" not in kinds or "fx" not in kinds or "grass" not in kinds:
             failures.append("unity manifest misses painted, fx or grass materials: %r" % sorted(set(kinds)))
-        for f in ("Runtime/GameKitSun.cs", "Runtime/GameKitGrassBender.cs",
+        an = um.get("animated") or []
+        if um.get("playable") != "hero" or not an or {c["name"] for c in an[0]["clips"]} != {"idle", "walk", "run"}:
+            failures.append("unity manifest misses the playable hero flipbook")
+        else:
+            for c in an[0]["clips"]:
+                for fr in c["frames"]:
+                    if not os.path.isfile(os.path.join(out, "3d", "unity", "GameKit", fr)):
+                        failures.append("missing flipbook frame " + fr)
+                        break
+        for f in ("Runtime/GameKitSun.cs", "Runtime/GameKitGrassBender.cs", "Runtime/GameKitMeshFlipbook.cs",
+                  "Runtime/GameKitPlayerController.cs", "Runtime/GameKitFollowCamera.cs", "Runtime/GameKitDemoHUD.cs",
                   "Editor/ShaderTemplates/GameKitGrass_URP.shader.txt", "Editor/ShaderTemplates/GameKitGrass_BuiltIn.shader.txt"):
             if not os.path.isfile(os.path.join(out, "3d", "unity", "GameKit", f)):
                 failures.append("unity folder misses " + f)
